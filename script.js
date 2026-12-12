@@ -142,17 +142,19 @@ document.addEventListener("DOMContentLoaded", () => {
     });
   }
 
-  // 5. Contact Form Handling
+  // 5. Contact Form Handling (Forwards directly to llccmnt@gmail.com via FormSubmit with mailto fallback)
   const contactForm = document.getElementById("contactForm");
   const formFeedback = document.getElementById("formFeedback");
 
   if (contactForm && formFeedback) {
-    contactForm.addEventListener("submit", (e) => {
+    contactForm.addEventListener("submit", async (e) => {
       e.preventDefault();
       const name = document.getElementById("contactName").value.trim();
       const email = document.getElementById("contactEmail").value.trim();
       const project = document.getElementById("contactProject").value;
       const message = document.getElementById("contactMessage").value.trim();
+      const submitBtn = contactForm.querySelector('button[type="submit"]');
+      const submitLabel = submitBtn ? submitBtn.querySelector("span:last-child") : null;
 
       if (!name || !email || !message) {
         formFeedback.textContent = "Please fill in your name, email, and message!";
@@ -160,13 +162,51 @@ document.addEventListener("DOMContentLoaded", () => {
         return;
       }
 
-      formFeedback.textContent = `Thanks, ${name}! Message queued for ${project} — opening your mail client or reach us at hello@unstoppablecode.com.`;
+      const subjectText = `[Unstoppable Code — ${project}] Message from ${name}`;
+
+      if (submitBtn) submitBtn.disabled = true;
+      if (submitLabel) submitLabel.textContent = "Sending...";
+      formFeedback.textContent = "Sending your message...";
       formFeedback.className = "form-feedback";
 
-      const subject = encodeURIComponent(`[Unstoppable Code — ${project}] Message from ${name}`);
-      const body = encodeURIComponent(`Name: ${name}\nEmail: ${email}\nProject: ${project}\n\n${message}`);
-      window.location.href = `mailto:hello@unstoppablecode.com?subject=${subject}&body=${body}`;
-      contactForm.reset();
+      try {
+        const res = await fetch("https://formsubmit.co/ajax/llccmnt@gmail.com", {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            Accept: "application/json",
+          },
+          body: JSON.stringify({
+            name,
+            email,
+            project,
+            message,
+            _subject: subjectText,
+            _replyto: email,
+            _template: "table",
+            _captcha: "false",
+          }),
+        });
+
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        const data = await res.json();
+        if (data.success === "false" || data.success === false) {
+          throw new Error(data.message || "Form submission failed");
+        }
+
+        formFeedback.textContent = `Thanks, ${name}! Your message for ${project} has been sent.`;
+        formFeedback.className = "form-feedback";
+        contactForm.reset();
+      } catch {
+        formFeedback.textContent = `Opening your mail client to send to us directly...`;
+        formFeedback.className = "form-feedback";
+        const subject = encodeURIComponent(subjectText);
+        const body = encodeURIComponent(`Name: ${name}\nEmail: ${email}\nProject: ${project}\n\n${message}`);
+        window.location.href = `mailto:llccmnt@gmail.com?subject=${subject}&body=${body}`;
+      } finally {
+        if (submitBtn) submitBtn.disabled = false;
+        if (submitLabel) submitLabel.textContent = "Send Message";
+      }
     });
   }
 });

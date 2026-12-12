@@ -282,8 +282,7 @@ code {
    ========================================================================== */
 .header-hero {
   width: 100%;
-  background: #060816;
-  border-bottom: 3px solid #18181b;
+  background: transparent;
 }
 
 .hero-image-shell {
@@ -292,7 +291,7 @@ code {
   max-width: 1440px;
   margin: 0 auto;
   overflow: hidden;
-  background: #060816;
+  background: transparent;
 }
 
 .hero-img {
@@ -319,9 +318,8 @@ code {
 }
 
 .studio-ticker-bar {
-  background: #111636;
-  border-top: 3px solid #18181b;
-  padding: 0.9rem 1.25rem;
+  background: transparent;
+  padding: 1.75rem 1.25rem 0.25rem;
 }
 
 .studio-ticker-inner {
@@ -376,7 +374,7 @@ code {
 }
 
 .project-section:first-of-type {
-  padding-top: 4rem;
+  padding-top: 2.25rem;
 }
 
 .section-container {
@@ -1315,9 +1313,7 @@ code {
    ========================================================================== */
 .bottom-hero-section {
   width: 100%;
-  background: #060816;
-  border-top: 3px solid #18181b;
-  border-bottom: 3px solid #18181b;
+  background: transparent;
 }
 
 .bottom-hero-shell {
@@ -1354,7 +1350,7 @@ code {
    FOOTER
    ========================================================================== */
 .site-footer {
-  background: #080a1a;
+  background: transparent;
   color: #e2e8f0;
   padding: 1.75rem 1.25rem;
 }

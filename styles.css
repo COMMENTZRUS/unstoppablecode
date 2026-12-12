@@ -350,13 +350,13 @@ code {
 }
 
 .studio-ticker-inner {
-  max-width: 1200px;
+  max-width: 760px;
   margin: 0 auto;
   display: flex;
+  flex-direction: column;
   align-items: center;
   justify-content: center;
-  gap: 0.85rem;
-  flex-wrap: wrap;
+  gap: 0.75rem;
 }
 
 .ticker-label {
@@ -367,20 +367,23 @@ code {
 }
 
 .ticker-pills {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 0.55rem;
-  flex-wrap: wrap;
+  width: 100%;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 0.65rem;
 }
 
 .ticker-pill {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
   background: #ffffff;
   color: #18181b;
   border: 2px solid #18181b;
   border-radius: 4px;
-  padding: 0.25rem 0.65rem;
-  font-size: 0.85rem;
+  padding: 0.35rem 0.65rem;
+  font-size: 0.86rem;
   font-weight: 700;
   text-decoration: none;
   box-shadow: 2px 2px 0 #18181b;
@@ -1592,6 +1595,16 @@ code {
 
   .mobile-menu-btn {
     flex-shrink: 0;
+  }
+
+  .ticker-pills {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 0.5rem;
+  }
+
+  .ticker-pill {
+    font-size: 0.78rem;
+    padding: 0.3rem 0.4rem;
   }
 
   .project-section {

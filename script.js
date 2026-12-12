@@ -51,7 +51,7 @@ document.addEventListener("DOMContentLoaded", () => {
     crypto: [
       { id: "c1", votes: 184, title: "Solana ZK Proof-of-Impression hits sub-second ad finality", meta: "panoramaprotocol.com • 42 comments" },
       { id: "c2", votes: 141, title: "Domain USDC prize pools reward top internet commentary daily", meta: "commentprotocol.com • 67 comments" },
-      { id: "c3", votes: 96,  title: "Ethical on-chain data provenance with DefraDB + FTD", meta: "fairtradedata.xyz • 29 comments" },
+      { id: "c3", votes: 96,  title: "Ethical on-chain data provenance with DefraDB + USDC", meta: "fairtradedata.xyz • 29 comments" },
     ],
     ai: [
       { id: "a1", votes: 215, title: "AI agents paying micro-bounties for pre-launch video hook tests", meta: "ratemyvideo.xyz • 51 comments" },

@@ -1,0 +1,172 @@
+// ============================================================================
+// Unstoppable Code — Interactive Showcase & Contact Enhancements
+// ============================================================================
+
+document.addEventListener("DOMContentLoaded", () => {
+  // 0. Scroll-Reveal Sticky Top Navigation
+  const topNav = document.querySelector(".top-nav");
+  const heroShell = document.querySelector(".hero-image-shell");
+  const mobileBtn = document.getElementById("mobileMenuBtn");
+  const navLinks = document.getElementById("navLinks");
+
+  if (topNav) {
+    const updateNavVisibility = () => {
+      const heroThreshold = heroShell
+        ? Math.max(180, heroShell.offsetHeight * 0.55)
+        : 240;
+      const shouldShow = window.scrollY > heroThreshold;
+      topNav.classList.toggle("is-visible", shouldShow);
+
+      if (!shouldShow && navLinks && mobileBtn) {
+        navLinks.classList.remove("open");
+        mobileBtn.setAttribute("aria-expanded", "false");
+      }
+    };
+
+    window.addEventListener("scroll", updateNavVisibility, { passive: true });
+    window.addEventListener("resize", updateNavVisibility, { passive: true });
+    updateNavVisibility();
+  }
+
+  // 1. Mobile Navigation Toggle
+  if (mobileBtn && navLinks) {
+    mobileBtn.addEventListener("click", () => {
+      const isOpen = navLinks.classList.toggle("open");
+      mobileBtn.setAttribute("aria-expanded", String(isOpen));
+    });
+
+    navLinks.querySelectorAll("a").forEach((link) => {
+      link.addEventListener("click", () => {
+        navLinks.classList.remove("open");
+        mobileBtn.setAttribute("aria-expanded", "false");
+      });
+    });
+  }
+
+  // 2. Interactive TopNews Mini-Feed Preview (Section 1)
+  const tnFeed = document.getElementById("tnFeed");
+  const tnTabs = document.querySelectorAll(".tn-tab");
+
+  const tnStories = {
+    crypto: [
+      { id: "c1", votes: 184, title: "Solana ZK Proof-of-Impression hits sub-second ad finality", meta: "panoramaprotocol.com • 42 comments" },
+      { id: "c2", votes: 141, title: "Domain USDC prize pools reward top internet commentary daily", meta: "commentprotocol.com • 67 comments" },
+      { id: "c3", votes: 96,  title: "Ethical on-chain data provenance with DefraDB + FTD", meta: "fairtradedata.xyz • 29 comments" },
+    ],
+    ai: [
+      { id: "a1", votes: 215, title: "AI agents paying micro-bounties for pre-launch video hook tests", meta: "ratemyvideo.xyz • 51 comments" },
+      { id: "a2", votes: 162, title: "Autonomous licensing for AI training sets using Fair Trade Data", meta: "fairtradedata.xyz • 38 comments" },
+      { id: "a3", votes: 118, title: "Live AI highlight clipping inside interactive crypto streams", meta: "streamy • 24 comments" },
+    ],
+    desci: [
+      { id: "d1", votes: 132, title: "Open peer-review bounties funded via universal comment layers", meta: "commentprotocol.com • 33 comments" },
+      { id: "d2", votes: 109, title: "Verifiable public datasets with cryptographic consent logs", meta: "fairtradedata.xyz • 19 comments" },
+      { id: "d3", votes: 87,  title: "Community-ranked DeSci breakthroughs without algorithmic feeds", meta: "topnews.network • 15 comments" },
+    ],
+  };
+
+  const votedIds = new Set();
+
+  function renderTopNews(category) {
+    if (!tnFeed) return;
+    const items = tnStories[category] || tnStories.crypto;
+    tnFeed.innerHTML = items
+      .map((item) => {
+        const isVoted = votedIds.has(item.id);
+        const count = item.votes + (isVoted ? 1 : 0);
+        return `
+          <div class="tn-item">
+            <button type="button" class="tn-upvote ${isVoted ? "voted" : ""}" data-story-id="${item.id}" aria-label="Upvote story">
+              <span>▲</span>
+              <span>${count}</span>
+            </button>
+            <div>
+              <div class="tn-item-title">${item.title}</div>
+              <div class="tn-item-meta">${item.meta}</div>
+            </div>
+          </div>
+        `;
+      })
+      .join("");
+
+    tnFeed.querySelectorAll(".tn-upvote").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        const id = btn.getAttribute("data-story-id");
+        if (!id) return;
+        if (votedIds.has(id)) {
+          votedIds.delete(id);
+        } else {
+          votedIds.add(id);
+        }
+        renderTopNews(category);
+      });
+    });
+  }
+
+  tnTabs.forEach((tab) => {
+    tab.addEventListener("click", () => {
+      tnTabs.forEach((t) => t.classList.remove("active"));
+      tab.classList.add("active");
+      const cat = tab.getAttribute("data-tn-cat") || "crypto";
+      renderTopNews(cat);
+    });
+  });
+
+  renderTopNews("crypto");
+
+  // 3. Pre-select Project in Contact Form when clicking "Explore Streamy"
+  const projectSelect = document.getElementById("contactProject");
+  document.querySelectorAll(".js-select-project").forEach((trigger) => {
+    trigger.addEventListener("click", () => {
+      const proj = trigger.getAttribute("data-project");
+      if (projectSelect && proj) {
+        projectSelect.value = proj;
+      }
+    });
+  });
+
+  // 4. Copy Studio Email Button
+  const copyEmailBtn = document.getElementById("copyEmailBtn");
+  if (copyEmailBtn) {
+    copyEmailBtn.addEventListener("click", async () => {
+      const email = "hello@unstoppablecode.com";
+      try {
+        await navigator.clipboard.writeText(email);
+        copyEmailBtn.textContent = "Copied ✓";
+        setTimeout(() => {
+          copyEmailBtn.textContent = "Copy";
+        }, 1800);
+      } catch {
+        copyEmailBtn.textContent = email;
+      }
+    });
+  }
+
+  // 5. Contact Form Handling
+  const contactForm = document.getElementById("contactForm");
+  const formFeedback = document.getElementById("formFeedback");
+
+  if (contactForm && formFeedback) {
+    contactForm.addEventListener("submit", (e) => {
+      e.preventDefault();
+      const name = document.getElementById("contactName").value.trim();
+      const email = document.getElementById("contactEmail").value.trim();
+      const project = document.getElementById("contactProject").value;
+      const message = document.getElementById("contactMessage").value.trim();
+
+      if (!name || !email || !message) {
+        formFeedback.textContent = "Please fill in your name, email, and message!";
+        formFeedback.className = "form-feedback error";
+        return;
+      }
+
+      formFeedback.textContent = `Thanks, ${name}! Message queued for ${project} — opening your mail client or reach us at hello@unstoppablecode.com.`;
+      formFeedback.className = "form-feedback";
+
+      const subject = encodeURIComponent(`[Unstoppable Code — ${project}] Message from ${name}`);
+      const body = encodeURIComponent(`Name: ${name}\nEmail: ${email}\nProject: ${project}\n\n${message}`);
+      window.location.href = `mailto:hello@unstoppablecode.com?subject=${subject}&body=${body}`;
+      contactForm.reset();
+    });
+  }
+});

@@ -1,0 +1,599 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Unstoppable Code — Crypto × AI Venture Studio</title>
+  <meta name="description" content="Unstoppable Code is a Crypto × AI Venture Studio building TopNews Network, Panorama Protocol, Comment Protocol, Streamy, RateMyVideo.xyz, and Fair Trade Data." />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Comic+Neue:wght@400;700&family=Comic+Relief:wght@400;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <!-- Subtle Starfield Background Layer -->
+  <div class="starfield" aria-hidden="true"></div>
+
+  <!-- Sticky Top Navigation Bar -->
+  <nav class="top-nav" aria-label="Primary Navigation">
+    <div class="nav-inner">
+      <a href="#top" class="brand-pill">
+        <span class="brand-cube" aria-hidden="true">U</span>
+        <span class="brand-name">unstoppablecode.com</span>
+      </a>
+
+      <div class="nav-links" id="navLinks">
+        <a href="#topnews">TopNews</a>
+        <a href="#panorama">Panorama</a>
+        <a href="#commentprotocol">Comment</a>
+        <a href="#streamy">Streamy</a>
+        <a href="#ratemyvideo">RateMyVideo</a>
+        <a href="#fairtradedata">FairTradeData</a>
+        <a href="#contact" class="cp-btn cp-btn-sm">
+          <span class="cp-btn-badge" aria-hidden="true">✉</span>
+          <span>Contact Us</span>
+        </a>
+      </div>
+
+      <button class="mobile-menu-btn" id="mobileMenuBtn" type="button" aria-label="Toggle navigation menu" aria-expanded="false">
+        <span></span>
+        <span></span>
+        <span></span>
+      </button>
+    </div>
+  </nav>
+
+  <!-- HEADER HERO IMAGE -->
+  <header id="top" class="header-hero">
+    <div class="hero-image-shell">
+      <img
+        src="assets/header-hero.jpg"
+        alt="Unstoppable Code — Crypto x AI Venture Studio. Build. Scale. Own the Next Frontier."
+        class="hero-img"
+      />
+      <!-- Transparent clickable hotspot matching the artwork's LET'S BUILD button -->
+      <a href="#topnews" class="hero-art-hotspot" aria-label="Let's Build — Jump to projects"></a>
+    </div>
+
+    <!-- Project Jump Strip directly below the Header Hero -->
+    <div class="studio-ticker-bar">
+      <div class="studio-ticker-inner">
+        <span class="ticker-label">⚡ OUR VENTURES:</span>
+        <div class="ticker-pills">
+          <a href="#topnews" class="ticker-pill">topnews.network</a>
+          <a href="#panorama" class="ticker-pill">panoramaprotocol.com</a>
+          <a href="#commentprotocol" class="ticker-pill">commentprotocol.com</a>
+          <a href="#streamy" class="ticker-pill">streamy</a>
+          <a href="#ratemyvideo" class="ticker-pill">ratemyvideo.xyz</a>
+          <a href="#fairtradedata" class="ticker-pill">fairtradedata.xyz</a>
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <main>
+    <!-- ============================================================
+         SECTION 1: topnews.network
+         ============================================================ -->
+    <section id="topnews" class="project-section section-topnews">
+      <div class="section-container">
+        <article class="project-card" data-accent="blue">
+          <div class="project-copy">
+            <div class="project-meta">
+              <span class="order-badge badge-blue">News &amp; Discovery</span>
+            </div>
+            <h2 class="project-title">topnews.network</h2>
+            <p class="project-tagline">Community-ranked Crypto, AI &amp; Internet news — zero algorithmic gatekeeping.</p>
+            <p class="project-desc">
+              A lightning-fast, Hacker News-style front page for Crypto, AI, Memecoins, Podcasts, NFTs, DeSci, Film, and Gaming. Built to reward the sharpest curators with live USDC category prize pools, verifiable ad slots, and open discussion threads.
+            </p>
+            <ul class="feature-chips">
+              <li>↑ Community Ranked</li>
+              <li>💵 USDC Prize Pools</li>
+              <li>⚡ Crypto, AI &amp; DeSci</li>
+              <li>💬 Open Threads</li>
+            </ul>
+            <div class="project-actions">
+              <a href="https://topnews.network" target="_blank" rel="noopener noreferrer" class="cp-btn">
+                <span class="cp-btn-badge" aria-hidden="true">↗</span>
+                <span>Visit topnews.network</span>
+              </a>
+            </div>
+          </div>
+
+          <div class="project-visual">
+            <div class="mock-browser mock-topnews">
+              <div class="mock-browser-chrome">
+                <span class="dot red"></span><span class="dot yellow"></span><span class="dot green"></span>
+                <span class="mock-url">topnews.network</span>
+              </div>
+              <div class="tn-header">
+                <div class="tn-logo">↑Top ↑News</div>
+                <div class="tn-tabs" role="tablist" aria-label="TopNews Categories">
+                  <button type="button" class="tn-tab active" data-tn-cat="crypto">Crypto</button>
+                  <button type="button" class="tn-tab" data-tn-cat="ai">AI</button>
+                  <button type="button" class="tn-tab" data-tn-cat="desci">DeSci</button>
+                </div>
+                <span class="tn-pool-pill">$500 USDC Pool</span>
+              </div>
+              <div class="tn-feed" id="tnFeed">
+                <!-- Populated & interactive via script.js -->
+              </div>
+            </div>
+          </div>
+        </article>
+      </div>
+    </section>
+
+    <!-- ============================================================
+         SECTION 2: panoramaprotocol.com
+         ============================================================ -->
+    <section id="panorama" class="project-section section-panorama">
+      <div class="section-container">
+        <article class="project-card layout-reverse" data-accent="purple">
+          <div class="project-copy">
+            <div class="project-meta">
+              <span class="order-badge badge-purple">ZK Ad Infrastructure</span>
+            </div>
+            <h2 class="project-title">panoramaprotocol.com</h2>
+            <p class="project-tagline">An open ad network where every view is checked before anyone gets paid.</p>
+            <p class="project-desc">
+              Replacing opaque Web2 ad exchanges with a permissionless, self-service protocol on Solana. Panorama uses RISC Zero cryptographic Proof of Impression to verify real screen visibility and settle creator payouts on-chain — with zero tracking cookies and zero PII stored.
+            </p>
+            <ul class="feature-chips">
+              <li>🔐 RISC Zero ZK Proofs</li>
+              <li>◎ Solana Settlement</li>
+              <li>🛡️ Zero PII / No Cookies</li>
+              <li>📊 Verifiable Views</li>
+            </ul>
+            <div class="project-actions">
+              <a href="https://panoramaprotocol.com" target="_blank" rel="noopener noreferrer" class="cp-btn">
+                <span class="cp-btn-badge" aria-hidden="true">↗</span>
+                <span>Visit panoramaprotocol.com</span>
+              </a>
+            </div>
+          </div>
+
+          <div class="project-visual">
+            <div class="mock-browser mock-panorama">
+              <div class="mock-browser-chrome chrome-dark">
+                <span class="dot red"></span><span class="dot yellow"></span><span class="dot green"></span>
+                <span class="mock-url">panoramaprotocol.com</span>
+              </div>
+              <div class="pano-body">
+                <div class="pano-eyebrow">PANORAMA PROTOCOL • SOLANA</div>
+                <div class="pano-headline">Proof of Impression Pipeline</div>
+                <div class="pano-steps">
+                  <div class="pano-step">
+                    <span class="pano-step-icon">1</span>
+                    <div>
+                      <strong>Ad Placement Rendered</strong>
+                      <span>Publisher slot checked in viewport</span>
+                    </div>
+                    <span class="pano-status ok">LIVE</span>
+                  </div>
+                  <div class="pano-step">
+                    <span class="pano-step-icon">2</span>
+                    <div>
+                      <strong>RISC Zero ZK Proof</strong>
+                      <span>Cryptographic human-view attestation</span>
+                    </div>
+                    <span class="pano-status verified">VERIFIED ✓</span>
+                  </div>
+                  <div class="pano-step">
+                    <span class="pano-step-icon">3</span>
+                    <div>
+                      <strong>On-Chain Payout Split</strong>
+                      <span>Instant USDC settled to publisher vault</span>
+                    </div>
+                    <span class="pano-status paid">SETTLED ◎</span>
+                  </div>
+                </div>
+                <div class="pano-stats">
+                  <div class="pano-stat">
+                    <span class="pano-stat-val">100%</span>
+                    <span class="pano-stat-lbl">ZK Checked</span>
+                  </div>
+                  <div class="pano-stat">
+                    <span class="pano-stat-val">0</span>
+                    <span class="pano-stat-lbl">Cookies / PII</span>
+                  </div>
+                  <div class="pano-stat">
+                    <span class="pano-stat-val">&lt;1s</span>
+                    <span class="pano-stat-lbl">Solana Finality</span>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </article>
+      </div>
+    </section>
+
+    <!-- ============================================================
+         SECTION 3: commentprotocol.com
+         ============================================================ -->
+    <section id="commentprotocol" class="project-section section-comment">
+      <div class="section-container">
+        <article class="project-card" data-accent="green">
+          <div class="project-copy">
+            <div class="project-meta">
+              <span class="order-badge badge-green">Universal Social Layer</span>
+            </div>
+            <h2 class="project-title">commentprotocol.com</h2>
+            <p class="project-tagline">A universal comment layer for the universe — where great takes actually pay.</p>
+            <p class="project-desc">
+              Attach unstoppable discussions to any website, meme, place, market, podcast, star, or transaction. Communities and sponsors fund Domain USDC Prize Pools so insightful contributors can earn $2–$200/day anchored by Solana Merkle proofs.
+            </p>
+            <ul class="feature-chips">
+              <li>🌍 Comment Anywhere</li>
+              <li>💰 Earn $2–$200/day</li>
+              <li>🏆 Domain Prize Pools</li>
+              <li>🔗 Merkle-Anchored</li>
+            </ul>
+            <div class="project-actions">
+              <a href="https://commentprotocol.com" target="_blank" rel="noopener noreferrer" class="cp-btn">
+                <span class="cp-btn-badge" aria-hidden="true">+</span>
+                <span>Visit commentprotocol.com</span>
+              </a>
+            </div>
+          </div>
+
+          <div class="project-visual">
+            <div class="mock-browser mock-comment">
+              <div class="mock-browser-chrome chrome-dark">
+                <span class="dot red"></span><span class="dot yellow"></span><span class="dot green"></span>
+                <span class="mock-url">commentprotocol.com/thread/unstoppablecode.com</span>
+              </div>
+              <div class="cp-mock-space">
+                <div class="cp-mock-card">
+                  <div class="cp-mock-top">
+                    <div>
+                      <div class="cp-mock-domain">unstoppablecode.com</div>
+                      <div class="cp-mock-pool">🏆 Prize Pool: <strong>$2,450 USDC</strong></div>
+                    </div>
+                    <span class="cp-mini-donate">
+                      <span class="cp-mini-plus">+</span> Donate USDC
+                    </span>
+                  </div>
+                  <div class="cp-mock-thread">
+                    <div class="cp-mock-msg">
+                      <div class="cp-mock-user">@pixelbuilder.sol <span class="cp-earn-tag">+$42 USDC</span></div>
+                      <p>Love how every project in this stack connects — Panorama ads funding Comment pools is genius.</p>
+                    </div>
+                    <div class="cp-mock-msg">
+                      <div class="cp-mock-user">@ai_scout.eth <span class="cp-earn-tag">+$18 USDC</span></div>
+                      <p>Universal comments + Comic Sans + hard neo-brutalist shadows = peak internet.</p>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </article>
+      </div>
+    </section>
+
+    <!-- ============================================================
+         SECTION 4: streamy
+         ============================================================ -->
+    <section id="streamy" class="project-section section-streamy">
+      <div class="section-container">
+        <article class="project-card layout-reverse" data-accent="pink">
+          <div class="project-copy">
+            <div class="project-meta">
+              <span class="order-badge badge-pink">Creator Live Media</span>
+            </div>
+            <h2 class="project-title">streamy</h2>
+            <p class="project-tagline">Interactive Web3 × AI live streaming with instant on-chain creator economics.</p>
+            <p class="project-desc">
+              Streamy reimagines live broadcasts for internet-native creators and communities. Combine real-time video streams, AI-assisted highlights, programmable ad-revenue vaults, and instant on-chain viewer tipping — with zero middlemen taking half the cut.
+            </p>
+            <ul class="feature-chips">
+              <li>🔴 Ultra-Low Latency Live</li>
+              <li>⚡ Instant On-Chain Splits</li>
+              <li>🤖 AI Live Clips</li>
+              <li>🎉 Interactive Audience</li>
+            </ul>
+            <div class="project-actions">
+              <!-- Update href below if Streamy launches at a custom domain -->
+              <a href="#contact" class="cp-btn js-select-project" data-project="Streamy">
+                <span class="cp-btn-badge" aria-hidden="true">▶</span>
+                <span>Explore Streamy</span>
+              </a>
+            </div>
+          </div>
+
+          <div class="project-visual">
+            <div class="mock-browser mock-streamy">
+              <div class="mock-browser-chrome chrome-dark">
+                <span class="dot red"></span><span class="dot yellow"></span><span class="dot green"></span>
+                <span class="mock-url">streamy • live studio</span>
+              </div>
+              <div class="streamy-stage">
+                <div class="streamy-video">
+                  <div class="streamy-top-hud">
+                    <span class="live-pill">● LIVE</span>
+                    <span class="viewer-pill">👀 4,812 watching</span>
+                  </div>
+                  <div class="streamy-eq" aria-hidden="true">
+                    <span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span>
+                  </div>
+                  <div class="streamy-caption">Shipping Crypto × AI Live — Builder Session #42</div>
+                </div>
+                <div class="streamy-chat">
+                  <div class="streamy-msg"><span class="chat-handle cyan">ape_dev:</span> gm chat!! shipping live 🔥</div>
+                  <div class="streamy-msg"><span class="chat-handle gold">pengu_ai:</span> tipped 25 USDC straight to stream vault ◎</div>
+                  <div class="streamy-msg"><span class="chat-handle pink">cybercat:</span> auto-clip that demo!! 🚀</div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </article>
+      </div>
+    </section>
+
+    <!-- ============================================================
+         SECTION 5: ratemyvideo.xyz
+         ============================================================ -->
+    <section id="ratemyvideo" class="project-section section-ratemyvideo">
+      <div class="section-container">
+        <article class="project-card" data-accent="sky">
+          <div class="project-copy">
+            <div class="project-meta">
+              <span class="order-badge badge-sky">Video Feedback Marketplace</span>
+            </div>
+            <h2 class="project-title">ratemyvideo.xyz</h2>
+            <p class="project-tagline">Test videos before you publish — with real human feedback &amp; AI readiness scores.</p>
+            <p class="project-desc">
+              Built for creators, brands, and video editors who refuse to guess. Upload rough cuts, opening hooks, titles, or thumbnails for structured A/B critique on pacing, hook strength, clarity, and conversion — backed by AI summaries and Solana reviewer bounties.
+            </p>
+            <ul class="feature-chips">
+              <li>🎬 Pre-Launch Testing</li>
+              <li>🆚 A/B Hooks &amp; Thumbnails</li>
+              <li>🤖 AI Readiness Scores</li>
+              <li>◎ Solana Bounties</li>
+            </ul>
+            <div class="project-actions">
+              <a href="https://ratemyvideo.xyz" target="_blank" rel="noopener noreferrer" class="cp-btn">
+                <span class="cp-btn-badge" aria-hidden="true">↗</span>
+                <span>Visit ratemyvideo.xyz</span>
+              </a>
+            </div>
+          </div>
+
+          <div class="project-visual">
+            <div class="mock-browser mock-rmv">
+              <div class="mock-browser-chrome">
+                <span class="dot red"></span><span class="dot yellow"></span><span class="dot green"></span>
+                <span class="mock-url">ratemyvideo.xyz/studio</span>
+              </div>
+              <div class="rmv-sky">
+                <div class="rmv-card">
+                  <div class="rmv-top">
+                    <div>
+                      <div class="rmv-title">Launch_Trailer_v3.mp4</div>
+                      <div class="rmv-sub">24 verified reviewers • 50 USDC bounty</div>
+                    </div>
+                    <span class="rmv-score-badge">93 / 100</span>
+                  </div>
+
+                  <div class="rmv-bars">
+                    <div class="rmv-bar-row">
+                      <span>Hook (0–3s)</span>
+                      <div class="rmv-track"><div class="rmv-fill" style="width: 95%"></div></div>
+                      <strong>95</strong>
+                    </div>
+                    <div class="rmv-bar-row">
+                      <span>Pacing</span>
+                      <div class="rmv-track"><div class="rmv-fill" style="width: 89%"></div></div>
+                      <strong>89</strong>
+                    </div>
+                    <div class="rmv-bar-row">
+                      <span>Clarity</span>
+                      <div class="rmv-track"><div class="rmv-fill" style="width: 96%"></div></div>
+                      <strong>96</strong>
+                    </div>
+                    <div class="rmv-bar-row">
+                      <span>Conversion</span>
+                      <div class="rmv-track"><div class="rmv-fill" style="width: 91%"></div></div>
+                      <strong>91</strong>
+                    </div>
+                  </div>
+
+                  <div class="rmv-ab-row">
+                    <span class="rmv-ab-win">✓ Thumbnail B (+38% CTR)</span>
+                    <span class="rmv-ready-pill">Ready to Publish</span>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </article>
+      </div>
+    </section>
+
+    <!-- ============================================================
+         SECTION 6: fairtradedata.xyz
+         ============================================================ -->
+    <section id="fairtradedata" class="project-section section-ftd">
+      <div class="section-container">
+        <article class="project-card layout-reverse" data-accent="teal">
+          <div class="project-copy">
+            <div class="project-meta">
+              <span class="order-badge badge-teal">Open Data Protocol</span>
+            </div>
+            <h2 class="project-title">fairtradedata.xyz</h2>
+            <p class="project-tagline">Fair Trade Data Foundation — ethical, transparent data provenance on Solana.</p>
+            <p class="project-desc">
+              An open-source Solana protocol powered by Source Network's <code>defradb.rs</code> and the FTD token. Fair Trade Data enables verifiable, consent-first tracking and fair monetization of data production and consumption across humans, bots, AI models, advertisers, and enterprises.
+            </p>
+            <ul class="feature-chips">
+              <li>⚖️ Ethical Data Provenance</li>
+              <li>🗄️ DefraDB + Solana</li>
+              <li>🪙 FTD Token Economy</li>
+              <li>🤝 Humans × AI Agents</li>
+            </ul>
+            <div class="project-actions">
+              <a href="https://fairtradedata.xyz" target="_blank" rel="noopener noreferrer" class="cp-btn">
+                <span class="cp-btn-badge" aria-hidden="true">↗</span>
+                <span>Visit fairtradedata.xyz</span>
+              </a>
+            </div>
+          </div>
+
+          <div class="project-visual">
+            <div class="mock-browser mock-ftd">
+              <div class="mock-browser-chrome">
+                <span class="dot red"></span><span class="dot yellow"></span><span class="dot green"></span>
+                <span class="mock-url">fairtradedata.xyz</span>
+              </div>
+              <div class="ftd-canvas">
+                <div class="ftd-emblem-row">
+                  <div class="ftd-scale-icon" aria-hidden="true">
+                    <svg viewBox="0 0 64 64" width="44" height="44" fill="none" stroke="#1d4d6b" stroke-width="3" stroke-linecap="round" stroke-linejoin="round">
+                      <line x1="32" y1="10" x2="32" y2="52" />
+                      <line x1="16" y1="52" x2="48" y2="52" />
+                      <line x1="14" y1="20" x2="50" y2="20" />
+                      <path d="M14 20 L8 34 H20 Z" fill="#dbeafe" />
+                      <path d="M50 20 L44 34 H56 Z" fill="#d1fae5" />
+                      <circle cx="32" cy="10" r="3.5" fill="#1d4d6b" />
+                    </svg>
+                  </div>
+                  <div>
+                    <div class="ftd-heading">Fair Trade Data Foundation</div>
+                    <div class="ftd-sub">defradb.rs • Solana • FTD Attribution Ledger</div>
+                  </div>
+                </div>
+
+                <div class="ftd-ledger">
+                  <div class="ftd-row">
+                    <span>Human Creator Dataset</span>
+                    <span class="ftd-tag">PROVENANCE VERIFIED</span>
+                  </div>
+                  <div class="ftd-row">
+                    <span>AI Agent Query License</span>
+                    <span class="ftd-tag">FTD SETTLED</span>
+                  </div>
+                  <div class="ftd-row">
+                    <span>Enterprise Analytics Feed</span>
+                    <span class="ftd-tag">CONSENT SIGNED ✓</span>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </article>
+      </div>
+    </section>
+
+    <!-- ============================================================
+         SECTION 7: CONTACT US
+         ============================================================ -->
+    <section id="contact" class="project-section section-contact">
+      <div class="section-container">
+        <div class="contact-card">
+          <div class="contact-info">
+            <div class="project-meta">
+              <span class="order-badge badge-gold">Say GM!</span>
+            </div>
+            <h2 class="project-title">Contact Us</h2>
+            <p class="project-tagline">Building at the frontier of Crypto × AI? Let's ship something unstoppable together.</p>
+            <p class="project-desc">
+              Whether you want to sponsor a Comment Protocol prize pool, advertise on Panorama, integrate Fair Trade Data, get early access to Streamy, or pitch a wild new venture — drop us a line.
+            </p>
+
+            <div class="contact-direct-list">
+              <div class="contact-direct-item">
+                <span class="direct-icon" aria-hidden="true">📧</span>
+                <div>
+                  <div class="direct-label">Studio Email</div>
+                  <a href="mailto:hello@unstoppablecode.com" class="direct-value">hello@unstoppablecode.com</a>
+                </div>
+                <button type="button" class="copy-email-btn" id="copyEmailBtn">Copy</button>
+              </div>
+            </div>
+          </div>
+
+          <form class="contact-form" id="contactForm" novalidate>
+            <div class="form-row">
+              <label for="contactName">Your Name</label>
+              <input id="contactName" name="name" type="text" placeholder="Satoshi / Vitalik / You" required />
+            </div>
+
+            <div class="form-row">
+              <label for="contactEmail">Your Email</label>
+              <input id="contactEmail" name="email" type="email" placeholder="you@domain.com" required />
+            </div>
+
+            <div class="form-row">
+              <label for="contactProject">Which Project?</label>
+              <select id="contactProject" name="project">
+                <option value="General Studio Inquiry">General Studio Inquiry</option>
+                <option value="topnews.network">topnews.network</option>
+                <option value="panoramaprotocol.com">panoramaprotocol.com</option>
+                <option value="commentprotocol.com">commentprotocol.com</option>
+                <option value="Streamy">streamy</option>
+                <option value="ratemyvideo.xyz">ratemyvideo.xyz</option>
+                <option value="fairtradedata.xyz">fairtradedata.xyz</option>
+                <option value="Venture Partnership">Venture / Partnership</option>
+              </select>
+            </div>
+
+            <div class="form-row">
+              <label for="contactMessage">Message</label>
+              <textarea id="contactMessage" name="message" rows="4" placeholder="Tell us what you're building or how we can collaborate..." required></textarea>
+            </div>
+
+            <div class="form-submit-row">
+              <button type="submit" class="cp-btn cp-btn-lg">
+                <span class="cp-btn-badge" aria-hidden="true">+</span>
+                <span>Send Message</span>
+              </button>
+              <span class="form-feedback" id="formFeedback" role="status" aria-live="polite"></span>
+            </div>
+          </form>
+        </div>
+      </div>
+    </section>
+
+    <!-- ============================================================
+         SECTION 8: BOTTOM HERO IMAGE
+         ============================================================ -->
+    <section id="bottom-hero" class="bottom-hero-section" aria-label="Unstoppable Code Closing Banner">
+      <div class="bottom-hero-shell">
+        <img
+          src="assets/bottom-hero.jpg?v=2"
+          alt="Unstoppable Code — Crypto x AI Venture Studio. Build. Scale. Own the Next Frontier."
+          class="bottom-hero-img"
+        />
+        <!-- Transparent clickable hotspot matching the footer artwork's LET'S BUILD button -->
+        <a href="#contact" class="bottom-hero-hotspot" aria-label="Let's Build — Jump to Contact Us"></a>
+      </div>
+    </section>
+  </main>
+
+  <!-- Minimal Studio Footer -->
+  <footer class="site-footer">
+    <div class="footer-inner">
+      <div class="footer-brand">
+        <strong>UNSTOPPABLE CODE</strong> — Crypto × AI Venture Studio
+      </div>
+      <div class="footer-links">
+        <a href="https://topnews.network" target="_blank" rel="noopener noreferrer">topnews.network</a>
+        <a href="https://panoramaprotocol.com" target="_blank" rel="noopener noreferrer">panoramaprotocol.com</a>
+        <a href="https://commentprotocol.com" target="_blank" rel="noopener noreferrer">commentprotocol.com</a>
+        <a href="#streamy">streamy</a>
+        <a href="https://ratemyvideo.xyz" target="_blank" rel="noopener noreferrer">ratemyvideo.xyz</a>
+        <a href="https://fairtradedata.xyz" target="_blank" rel="noopener noreferrer">fairtradedata.xyz</a>
+      </div>
+      <a href="#top" class="cp-btn cp-btn-sm">
+        <span class="cp-btn-badge" aria-hidden="true">↑</span>
+        <span>Back to Top</span>
+      </a>
+    </div>
+  </footer>
+
+  <script src="script.js"></script>
+</body>
+</html>

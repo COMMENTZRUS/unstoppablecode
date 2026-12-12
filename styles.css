@@ -446,6 +446,7 @@ code {
 .badge-sky    { background: var(--accent-sky); }
 .badge-teal   { background: var(--accent-teal); }
 .badge-gold   { background: var(--accent-gold); color: #18181b; }
+.badge-orange { background: #f97316; color: #ffffff; }
 
 .category-chip {
   display: inline-block;
@@ -1318,6 +1319,64 @@ code {
 }
 
 /* ==========================================================================
+   COMMENT PROTOCOL FIREFOX EXTENSION CTA (Before Footer Hero)
+   ========================================================================== */
+.section-extension-cta {
+  padding-top: 0;
+  padding-bottom: 4.5rem;
+}
+
+.extension-cta-card {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 2rem;
+  background: #ffffff;
+  border: 3px solid #18181b;
+  border-radius: 12px;
+  padding: 2.1rem 2.5rem;
+  box-shadow: 8px 8px 0 var(--cp-green);
+}
+
+.extension-cta-copy {
+  min-width: 0;
+  flex: 1 1 320px;
+}
+
+.extension-cta-title {
+  margin: 0 0 0.55rem;
+  font-size: clamp(1.45rem, 2.5vw, 1.95rem);
+  line-height: 1.2;
+  color: #18181b;
+}
+
+.extension-cta-desc {
+  margin: 0;
+  font-size: 0.96rem;
+  color: var(--ink-muted);
+}
+
+.extension-cta-action {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.65rem;
+  flex-shrink: 0;
+}
+
+.extension-alt-link {
+  font-size: 0.82rem;
+  font-weight: 700;
+  color: #27272a;
+  text-decoration: underline;
+  text-align: center;
+}
+
+.extension-alt-link:hover {
+  color: var(--cp-green-hover);
+}
+
+/* ==========================================================================
    SECTION 8: BOTTOM HERO IMAGE
    ========================================================================== */
 .bottom-hero-section {
@@ -1422,6 +1481,18 @@ code {
     gap: 1.75rem;
   }
 
+  .extension-cta-card {
+    flex-direction: column;
+    align-items: flex-start;
+    padding: 1.6rem;
+    gap: 1.35rem;
+  }
+
+  .extension-cta-action {
+    align-items: flex-start;
+    width: 100%;
+  }
+
   .project-card.layout-reverse .project-copy,
   .project-card.layout-reverse .project-visual {
     order: initial;
@@ -1483,6 +1554,19 @@ code {
   .contact-card {
     padding: 1.15rem;
     box-shadow: 5px 5px 0 var(--card-shadow, #38bdf8);
+  }
+
+  .extension-cta-card {
+    padding: 1.25rem;
+    box-shadow: 5px 5px 0 var(--cp-green);
+  }
+
+  .section-contact {
+    padding-bottom: 2.5rem;
+  }
+
+  .section-extension-cta {
+    padding-bottom: 3rem;
   }
 
   .pano-body,

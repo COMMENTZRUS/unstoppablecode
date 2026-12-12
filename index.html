@@ -8,7 +8,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Comic+Neue:wght@400;700&family=Comic+Relief:wght@400;700&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="styles.css?v=6" />
+  <link rel="stylesheet" href="styles.css?v=7" />
 </head>
 <body>
   <!-- Subtle Starfield Background Layer -->
@@ -46,11 +46,14 @@
   <!-- HEADER HERO IMAGE -->
   <header id="top" class="header-hero">
     <div class="hero-image-shell">
-      <img
-        src="assets/header-hero.jpg?v=3"
-        alt="Unstoppable Code — Crypto x AI Venture Studio. Onwards to the Next Frontier."
-        class="hero-img"
-      />
+      <picture>
+        <source media="(max-width: 768px)" srcset="assets/header-hero-mobile.jpg?v=1" />
+        <img
+          src="assets/header-hero.jpg?v=3"
+          alt="Unstoppable Code — Crypto x AI Venture Studio. Onwards to the Next Frontier."
+          class="hero-img"
+        />
+      </picture>
       <!-- Transparent clickable hotspot matching the artwork's LET'S BUILD button -->
       <a href="#topnews" class="hero-art-hotspot" aria-label="Let's Build — Jump to projects"></a>
     </div>

@@ -1345,33 +1345,46 @@ code {
 }
 
 .extension-cta-card {
-  display: flex;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
   align-items: center;
-  justify-content: space-between;
   gap: 2rem;
-  background: #ffffff;
+  background: #f97316;
   border: 3px solid #18181b;
   border-radius: 12px;
-  padding: 2.1rem 2.5rem;
-  box-shadow: 8px 8px 0 var(--cp-green);
+  padding: 2rem 2.4rem;
+  box-shadow: 8px 8px 0 #ffffff;
+}
+
+.extension-cta-card .badge-orange {
+  background: #18181b;
+  color: #ffffff;
+}
+
+.extension-cta-card .category-chip {
+  background: #ffffff;
+  color: #18181b;
 }
 
 .extension-cta-copy {
   min-width: 0;
-  flex: 1;
 }
 
 .extension-cta-title {
-  margin: 0 0 0.55rem;
+  margin: 0 0 0.5rem;
   font-size: clamp(1.45rem, 2.5vw, 1.95rem);
   line-height: 1.2;
-  color: #18181b;
+  color: #ffffff;
 }
 
 .extension-cta-desc {
   margin: 0;
   font-size: 0.96rem;
-  color: var(--ink-muted);
+  color: #fff7ed;
+}
+
+.extension-cta-desc strong {
+  color: #ffffff;
 }
 
 .extension-cta-action {
@@ -1379,19 +1392,18 @@ code {
   flex-direction: column;
   align-items: center;
   gap: 0.65rem;
-  flex-shrink: 0;
 }
 
 .extension-alt-link {
-  font-size: 0.82rem;
+  font-size: 0.84rem;
   font-weight: 700;
-  color: #27272a;
+  color: #ffffff;
   text-decoration: underline;
   text-align: center;
 }
 
 .extension-alt-link:hover {
-  color: var(--cp-green-hover);
+  color: #fef08a;
 }
 
 /* ==========================================================================
@@ -1529,20 +1541,13 @@ code {
   }
 
   .extension-cta-card {
-    flex-direction: column;
-    align-items: flex-start;
-    padding: 1.6rem;
+    grid-template-columns: minmax(0, 1fr);
+    padding: 1.5rem;
     gap: 1.15rem;
-  }
-
-  .extension-cta-copy {
-    flex: none;
-    width: 100%;
   }
 
   .extension-cta-action {
     align-items: flex-start;
-    width: 100%;
   }
 
   .project-card.layout-reverse .project-copy,
@@ -1609,8 +1614,9 @@ code {
   }
 
   .extension-cta-card {
-    padding: 1.25rem;
-    box-shadow: 5px 5px 0 var(--cp-green);
+    padding: 1.2rem;
+    gap: 1rem;
+    box-shadow: 5px 5px 0 #ffffff;
   }
 
   .section-contact {

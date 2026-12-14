@@ -1391,7 +1391,30 @@ code {
   display: flex;
   flex-direction: column;
   align-items: center;
+  gap: 0.75rem;
+}
+
+.extension-browser-btns {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-wrap: wrap;
   gap: 0.65rem;
+}
+
+.cp-browser-btn {
+  padding: 0.55rem 1.05rem;
+  font-size: 0.96rem;
+}
+
+.cp-browser-badge {
+  width: 1.75rem;
+  height: 1.75rem;
+  padding: 2px;
+}
+
+.cp-browser-badge svg {
+  display: block;
 }
 
 .extension-alt-link {
@@ -1548,6 +1571,10 @@ code {
 
   .extension-cta-action {
     align-items: flex-start;
+  }
+
+  .extension-browser-btns {
+    justify-content: flex-start;
   }
 
   .project-card.layout-reverse .project-copy,

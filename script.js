@@ -51,16 +51,16 @@ document.addEventListener("DOMContentLoaded", () => {
     crypto: [
       { id: "c1", votes: 184, title: "Solana ZK Proof-of-Impression hits sub-second ad finality", meta: "panoramaprotocol.com • 42 comments" },
       { id: "c2", votes: 141, title: "Domain USDC prize pools reward top internet commentary daily", meta: "commentprotocol.com • 67 comments" },
-      { id: "c3", votes: 96,  title: "Ethical on-chain data provenance with DefraDB + USDC", meta: "fairtradedata.xyz • 29 comments" },
+      { id: "c3", votes: 96,  title: "Ethical on-chain data provenance with DefraDB + USDC", meta: "fairtradedata.org • 29 comments" },
     ],
     ai: [
       { id: "a1", votes: 215, title: "AI agents paying micro-bounties for pre-launch video hook tests", meta: "ratemyvideo.xyz • 51 comments" },
-      { id: "a2", votes: 162, title: "Autonomous licensing for AI training sets using Fair Trade Data", meta: "fairtradedata.xyz • 38 comments" },
+      { id: "a2", votes: 162, title: "Autonomous licensing for AI training sets using Fair Trade Data", meta: "fairtradedata.org • 38 comments" },
       { id: "a3", votes: 118, title: "Live AI highlight clipping inside interactive crypto streams", meta: "streamy • 24 comments" },
     ],
     desci: [
       { id: "d1", votes: 132, title: "Open peer-review bounties funded via universal comment layers", meta: "commentprotocol.com • 33 comments" },
-      { id: "d2", votes: 109, title: "Verifiable public datasets with cryptographic consent logs", meta: "fairtradedata.xyz • 19 comments" },
+      { id: "d2", votes: 109, title: "Verifiable public datasets with cryptographic consent logs", meta: "fairtradedata.org • 19 comments" },
       { id: "d3", votes: 87,  title: "Community-ranked DeSci breakthroughs without algorithmic feeds", meta: "topnews.network • 15 comments" },
     ],
   };
@@ -142,7 +142,7 @@ document.addEventListener("DOMContentLoaded", () => {
     });
   }
 
-  // 5. Contact Form Handling (Forwards directly to llccmnt@gmail.com via FormSubmit with mailto fallback)
+  // 5. Contact Form Handling (Uses protected form endpoint with CAPTCHA enabled, falling back to studio mailto)
   const contactForm = document.getElementById("contactForm");
   const formFeedback = document.getElementById("formFeedback");
 
@@ -163,6 +163,16 @@ document.addEventListener("DOMContentLoaded", () => {
       }
 
       const subjectText = `[Unstoppable Code — ${project}] Message from ${name}`;
+      const configuredEndpoint = (contactForm.getAttribute("data-form-endpoint") || "").trim();
+
+      if (!configuredEndpoint) {
+        formFeedback.textContent = "Opening your mail client to send to hello@unstoppablecode.com...";
+        formFeedback.className = "form-feedback";
+        const subject = encodeURIComponent(subjectText);
+        const body = encodeURIComponent(`Name: ${name}\nEmail: ${email}\nProject: ${project}\n\n${message}`);
+        window.location.href = `mailto:hello@unstoppablecode.com?subject=${subject}&body=${body}`;
+        return;
+      }
 
       if (submitBtn) submitBtn.disabled = true;
       if (submitLabel) submitLabel.textContent = "Sending...";
@@ -170,7 +180,7 @@ document.addEventListener("DOMContentLoaded", () => {
       formFeedback.className = "form-feedback";
 
       try {
-        const res = await fetch("https://formsubmit.co/ajax/llccmnt@gmail.com", {
+        const res = await fetch(configuredEndpoint, {
           method: "POST",
           headers: {
             "Content-Type": "application/json",
@@ -184,7 +194,7 @@ document.addEventListener("DOMContentLoaded", () => {
             _subject: subjectText,
             _replyto: email,
             _template: "table",
-            _captcha: "false",
+            _captcha: "true",
           }),
         });
 
@@ -198,11 +208,11 @@ document.addEventListener("DOMContentLoaded", () => {
         formFeedback.className = "form-feedback";
         contactForm.reset();
       } catch {
-        formFeedback.textContent = `Opening your mail client to send to us directly...`;
+        formFeedback.textContent = "Opening your mail client to send to hello@unstoppablecode.com...";
         formFeedback.className = "form-feedback";
         const subject = encodeURIComponent(subjectText);
         const body = encodeURIComponent(`Name: ${name}\nEmail: ${email}\nProject: ${project}\n\n${message}`);
-        window.location.href = `mailto:llccmnt@gmail.com?subject=${subject}&body=${body}`;
+        window.location.href = `mailto:hello@unstoppablecode.com?subject=${subject}&body=${body}`;
       } finally {
         if (submitBtn) submitBtn.disabled = false;
         if (submitLabel) submitLabel.textContent = "Send Message";

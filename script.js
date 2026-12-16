@@ -56,7 +56,7 @@ document.addEventListener("DOMContentLoaded", () => {
     ai: [
       { id: "a1", votes: 215, title: "AI agents paying micro-bounties for pre-launch video hook tests", meta: "ratemyvideo.xyz • 51 comments" },
       { id: "a2", votes: 162, title: "Autonomous licensing for AI training sets using Fair Trade Data", meta: "fairtradedata.org • 38 comments" },
-      { id: "a3", votes: 118, title: "Live AI highlight clipping inside interactive crypto streams", meta: "streamy • 24 comments" },
+      { id: "a3", votes: 118, title: "Live AI highlight clipping inside interactive crypto streams", meta: "streamy.rocks • 24 comments" },
     ],
     desci: [
       { id: "d1", votes: 132, title: "Open peer-review bounties funded via universal comment layers", meta: "commentprotocol.com • 33 comments" },

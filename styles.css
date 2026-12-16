@@ -1442,7 +1442,7 @@ code {
   grid-template-columns: minmax(0, 1fr) auto;
   align-items: center;
   gap: 2rem;
-  background: #2081e2;
+  background: var(--accent-purple);
   border: 3px solid #18181b;
   border-radius: 12px;
   padding: 2rem 2.4rem;
@@ -1450,8 +1450,8 @@ code {
 }
 
 .og-nft-card .badge-og-dark {
-  background: #18181b;
-  color: var(--accent-gold);
+  background: var(--accent-gold);
+  color: #18181b;
 }
 
 .og-nft-card .category-chip {

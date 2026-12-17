@@ -219,4 +219,29 @@ document.addEventListener("DOMContentLoaded", () => {
       }
     });
   }
+
+  // 6. Named CTA Button Click Tracking (GA4 + Microsoft Clarity)
+  const trackCtaEvent = (eventName, label, href) => {
+    if (typeof window.gtag === "function") {
+      window.gtag("event", eventName, {
+        event_category: "cta_click",
+        event_label: label,
+        link_url: href,
+        transport_type: "beacon",
+      });
+    }
+    if (typeof window.clarity === "function") {
+      window.clarity("event", eventName);
+    }
+  };
+
+  document.querySelectorAll("a[data-track-event]").forEach((link) => {
+    link.addEventListener("click", () => {
+      const eventName = link.getAttribute("data-track-event");
+      if (!eventName) return;
+      const label = (link.getAttribute("aria-label") || link.textContent || "").trim();
+      const href = link.getAttribute("href") || "";
+      trackCtaEvent(eventName, label, href);
+    });
+  });
 });

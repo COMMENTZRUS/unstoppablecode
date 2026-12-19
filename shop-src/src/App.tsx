@@ -348,13 +348,7 @@ export default function App() {
                 className="product-card"
                 style={{ "--card-shadow": product.shadowColor } as React.CSSProperties}
               >
-                <button
-                  type="button"
-                  className="product-img-btn"
-                  onClick={() => setZoomProduct(product)}
-                  aria-label={`Zoom ${product.name}`}
-                >
-                  <img src={product.image} alt={product.name} className="product-img" loading="lazy" />
+                <div className="product-card-top">
                   <span
                     className="product-badge"
                     style={{ backgroundColor: product.badgeColor }}
@@ -362,6 +356,16 @@ export default function App() {
                     {product.badge}
                   </span>
                   <span className="product-price-tag">${product.priceUsd}</span>
+                </div>
+
+                <button
+                  type="button"
+                  className="product-img-btn"
+                  style={{ backgroundColor: product.imageBg }}
+                  onClick={() => setZoomProduct(product)}
+                  aria-label={`Zoom ${product.name}`}
+                >
+                  <img src={product.image} alt={product.name} className="product-img" loading="lazy" />
                 </button>
 
                 <div className="product-body">

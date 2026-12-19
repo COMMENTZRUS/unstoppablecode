@@ -21,7 +21,10 @@ const server = http.createServer((req, res) => {
   const safePath = path.normalize(urlPath).replace(/^(\.\.[/\\])+/, "");
   let filePath = path.join(ROOT, safePath === "/" || safePath === "\\" ? "index.html" : safePath);
 
-  if (!fs.existsSync(filePath) || fs.statSync(filePath).isDirectory()) {
+  if (fs.existsSync(filePath) && fs.statSync(filePath).isDirectory()) {
+    const dirIndex = path.join(filePath, "index.html");
+    filePath = fs.existsSync(dirIndex) ? dirIndex : path.join(ROOT, "index.html");
+  } else if (!fs.existsSync(filePath)) {
     filePath = path.join(ROOT, "index.html");
   }
 

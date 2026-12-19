@@ -392,6 +392,16 @@ code {
   transform: translate(-1px, -1px);
 }
 
+.ticker-pill-shop {
+  background: var(--accent-gold);
+  color: #18181b;
+}
+
+.ticker-pill-shop:hover {
+  background: var(--cp-green);
+  color: #ffffff;
+}
+
 /* ==========================================================================
    PROJECT SECTIONS (1 through 6)
    ========================================================================== */

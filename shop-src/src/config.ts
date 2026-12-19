@@ -24,7 +24,6 @@ export interface Product {
   badge: string;
   badgeColor: string;
   shadowColor: string;
-  imageBg: string;
   priceUsd: number;
   image: string;
   description: string;
@@ -39,7 +38,6 @@ export const PRODUCTS: Product[] = [
     badge: "HEAVYWEIGHT TEE",
     badgeColor: "#2563eb",
     shadowColor: "#38bdf8",
-    imageBg: "#c9c9c5",
     priceUsd: 69,
     image: "/assets/shop/vintage-tee.jpg",
     description:
@@ -53,7 +51,6 @@ export const PRODUCTS: Product[] = [
     badge: "CREWNECK • WHITE",
     badgeColor: "#7c3aed",
     shadowColor: "#a855f7",
-    imageBg: "#ffffff",
     priceUsd: 69,
     image: "/assets/shop/long-live-ai-hollywood-white.jpg",
     description:
@@ -67,7 +64,6 @@ export const PRODUCTS: Product[] = [
     badge: "CREWNECK • BLACK",
     badgeColor: "#ec4899",
     shadowColor: "#f472b6",
-    imageBg: "#ffffff",
     priceUsd: 69,
     image: "/assets/shop/long-live-ai-hollywood-black.jpg",
     description:
@@ -81,7 +77,6 @@ export const PRODUCTS: Product[] = [
     badge: "EMBROIDERED CAP",
     badgeColor: "#f97316",
     shadowColor: "#facc15",
-    imageBg: "#d2d0ca",
     priceUsd: 69,
     image: "/assets/shop/not-today-doomer-hat.jpg?v=2",
     description:
@@ -95,7 +90,6 @@ export const PRODUCTS: Product[] = [
     badge: "100 PACK",
     badgeColor: "#00c758",
     shadowColor: "#00c758",
-    imageBg: "#c9c8c4",
     priceUsd: 69,
     image: "/assets/shop/not-today-doomer-stickers.jpg",
     description:

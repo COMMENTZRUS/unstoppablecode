@@ -48,20 +48,6 @@ export const PRODUCTS: Product[] = [
     options: ["S", "M", "L", "XL", "XXL"],
   },
   {
-    id: "not-today-doomer-stickers",
-    name: '"NOT TODAY DOOMER" Die-Cut Stickers (100 Pack)',
-    badge: "100 PACK",
-    badgeColor: "#00c758",
-    shadowColor: "#00c758",
-    imageBg: "#c9c8c4",
-    priceUsd: 69,
-    image: "/assets/shop/not-today-doomer-stickers.jpg",
-    description:
-      "Bulk 100-pack of thick, weatherproof die-cut vinyl stickers. Slap them on laptops, studio gear, water bottles, and street poles everywhere.",
-    optionsLabel: "Pack",
-    options: ["100 Pack"],
-  },
-  {
     id: "ai-hollywood-crewneck-white",
     name: '"LONG LIVE AI HOLLYWOOD" Crewneck — White',
     badge: "CREWNECK • WHITE",
@@ -102,5 +88,19 @@ export const PRODUCTS: Product[] = [
       "Washed black unstructured cotton twill cap with raised white 'NOT TODAY DOOMER' embroidery, UNSTOPPABLE CODE back arch, and brass buckle.",
     optionsLabel: "Size",
     options: ["One Size (Adjustable)"],
+  },
+  {
+    id: "not-today-doomer-stickers",
+    name: '"NOT TODAY DOOMER" Die-Cut Stickers (100 Pack)',
+    badge: "100 PACK",
+    badgeColor: "#00c758",
+    shadowColor: "#00c758",
+    imageBg: "#c9c8c4",
+    priceUsd: 69,
+    image: "/assets/shop/not-today-doomer-stickers.jpg",
+    description:
+      "Bulk 100-pack of thick, weatherproof die-cut vinyl stickers. Slap them on laptops, studio gear, water bottles, and street poles everywhere.",
+    optionsLabel: "Pack",
+    options: ["100 Pack"],
   },
 ];

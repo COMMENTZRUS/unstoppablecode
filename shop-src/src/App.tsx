@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useMemo, useState } from "react";
+import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { usePrivy, useWallets } from "@privy-io/react-auth";
 import {
   useSignAndSendTransaction as useSolanaSignAndSend,
@@ -88,6 +88,18 @@ function loadSavedCart(): CartItem[] {
   }
 }
 
+function toGaItem(product: Product, variant?: string, quantity = 1) {
+  return {
+    item_id: product.id,
+    item_name: product.name,
+    item_brand: "Unstoppable Code",
+    item_category: product.category,
+    item_variant: variant || product.options[0],
+    price: product.priceUsd,
+    quantity,
+  };
+}
+
 function trackShopEvent(eventName: string, params?: Record<string, unknown>) {
   const w = window as unknown as {
     gtag?: (cmd: string, name: string, data?: Record<string, unknown>) => void;
@@ -98,6 +110,19 @@ function trackShopEvent(eventName: string, params?: Record<string, unknown>) {
   }
   if (typeof w.clarity === "function") {
     w.clarity("event", eventName);
+  }
+}
+
+function trackVirtualPageView(title: string) {
+  const w = window as unknown as {
+    gtag?: (cmd: string, name: string, data?: Record<string, unknown>) => void;
+  };
+  if (typeof w.gtag === "function") {
+    w.gtag("event", "page_view", {
+      page_title: title,
+      page_location: window.location.href,
+      page_path: `${window.location.pathname}${window.location.search}`,
+    });
   }
 }
 
@@ -174,36 +199,76 @@ export default function App() {
     return () => window.removeEventListener("popstate", onPopState);
   }, []);
 
-  // Update page title & analytics when viewing a product
+  const hasTrackedInitialPageRef = useRef(false);
+
+  // Update page title, virtual SPA page_view & GA4 view_item / view_item_list
   useEffect(() => {
+    const nextTitle = activeProduct
+      ? `${activeProduct.name} ($${activeProduct.priceUsd}) — Unstoppable Code Shop`
+      : "Shop — Unstoppable Code Merch ($69)";
+    document.title = nextTitle;
+
+    if (hasTrackedInitialPageRef.current) {
+      trackVirtualPageView(nextTitle);
+    } else {
+      hasTrackedInitialPageRef.current = true;
+    }
+
     if (activeProduct) {
-      document.title = `${activeProduct.name} ($${activeProduct.priceUsd}) — Unstoppable Code Shop`;
       trackShopEvent("view_item", {
+        currency: "USD",
+        value: activeProduct.priceUsd,
         item_id: activeProduct.id,
         item_name: activeProduct.name,
-        value: activeProduct.priceUsd,
-        currency: "USD",
+        items: [toGaItem(activeProduct, selectedOptions[activeProduct.id], 1)],
       });
     } else {
-      document.title = "Shop — Unstoppable Code Merch ($69)";
+      trackShopEvent("view_item_list", {
+        item_list_id: "unstoppable_code_merch",
+        item_list_name: "Unstoppable Code Shop",
+        items: PRODUCTS.map((p, idx) => ({ ...toGaItem(p, undefined, 1), index: idx })),
+      });
     }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [activeProduct]);
 
-  const navigateToProduct = useCallback((productId: string | null) => {
-    const url = new URL(window.location.href);
-    if (productId) {
-      url.searchParams.set("product", productId);
-    } else {
-      url.searchParams.delete("product");
-    }
-    url.hash = "";
-    window.history.pushState({ productId }, "", url.toString());
-    setActiveProductId(productId);
-    setPdpQty(1);
-    setActiveTab("description");
-    setSizeGuideOpen(false);
-    window.scrollTo({ top: 0, behavior: "smooth" });
-  }, []);
+  const navigateToProduct = useCallback(
+    (productId: string | null, source: "catalog" | "recommended" | "nav" = "nav") => {
+      if (productId) {
+        const target = getProductById(productId);
+        if (target) {
+          const listId = source === "recommended" ? "recommended_products" : "unstoppable_code_merch";
+          const listName = source === "recommended" ? "You May Also Like" : "Unstoppable Code Shop";
+          trackShopEvent("select_item", {
+            item_list_id: listId,
+            item_list_name: listName,
+            items: [toGaItem(target, selectedOptions[target.id], 1)],
+          });
+          if (source === "recommended") {
+            trackShopEvent("recommended_item_click", {
+              source_product_id: activeProductId || "",
+              target_product_id: target.id,
+              target_product_name: target.name,
+            });
+          }
+        }
+      }
+      const url = new URL(window.location.href);
+      if (productId) {
+        url.searchParams.set("product", productId);
+      } else {
+        url.searchParams.delete("product");
+      }
+      url.hash = "";
+      window.history.pushState({ productId }, "", url.toString());
+      setActiveProductId(productId);
+      setPdpQty(1);
+      setActiveTab("description");
+      setSizeGuideOpen(false);
+      window.scrollTo({ top: 0, behavior: "smooth" });
+    },
+    [activeProductId, selectedOptions],
+  );
 
   // Auto-fill email from Privy user when logged in
   useEffect(() => {
@@ -232,7 +297,29 @@ export default function App() {
     shortAddr(primaryEvmWallet?.address) ||
     "Connected";
 
-  const addToCart = (product: Product, qtyToAdd = 1, openDrawer = true) => {
+  const openCartDrawer = (source: "nav" | "add" | "buy_now" = "nav") => {
+    setCartOpen(true);
+    if (source === "nav") {
+      trackShopEvent("view_cart", {
+        currency: "USD",
+        value: subtotalUsd,
+        items: cart.map((i) => toGaItem(i.product, i.option, i.qty)),
+      });
+      trackShopEvent("cart_open", { item_count: totalItems, value: subtotalUsd });
+    }
+  };
+
+  const handlePrivyLogin = (source: "nav" | "drawer" | "buy_now" | "checkout") => {
+    trackShopEvent("privy_login_click", { source });
+    login();
+  };
+
+  const addToCart = (
+    product: Product,
+    qtyToAdd = 1,
+    openDrawer = true,
+    source: "catalog" | "pdp" | "recommended" | "buy_now" = "catalog",
+  ) => {
     const option = selectedOptions[product.id] || product.options[0];
     const key = `${product.id}__${option}`;
     const safeQty = Math.max(1, Math.min(20, qtyToAdd));
@@ -246,25 +333,59 @@ export default function App() {
     setOrderSuccess(null);
     setStatusError(null);
     if (openDrawer) {
-      setCartOpen(true);
+      openCartDrawer(source === "buy_now" ? "buy_now" : "add");
     }
+    const gaItem = toGaItem(product, option, safeQty);
+    const totalValue = product.priceUsd * safeQty;
+    // Standard GA4 e-commerce event
+    trackShopEvent("add_to_cart", {
+      currency: "USD",
+      value: totalValue,
+      source,
+      items: [gaItem],
+    });
+    // Backwards-compatible named event
     trackShopEvent("shop_add_to_cart", {
       item_id: product.id,
       item_name: product.name,
       variant: option,
       quantity: safeQty,
-      value: product.priceUsd * safeQty,
+      value: totalValue,
+      source,
     });
   };
 
   const handleBuyNow = (product: Product, qtyToAdd: number) => {
-    addToCart(product, qtyToAdd, true);
+    const option = selectedOptions[product.id] || product.options[0];
+    const safeQty = Math.max(1, Math.min(20, qtyToAdd));
+    const totalValue = product.priceUsd * safeQty;
+    trackShopEvent("buy_now_click", {
+      item_id: product.id,
+      item_name: product.name,
+      variant: option,
+      quantity: safeQty,
+      value: totalValue,
+    });
+    trackShopEvent("begin_checkout", {
+      currency: "USD",
+      value: totalValue,
+      items: [toGaItem(product, option, safeQty)],
+    });
+    addToCart(product, safeQty, true, "buy_now");
     if (!authenticated && ready) {
-      login();
+      handlePrivyLogin("buy_now");
     }
   };
 
   const updateQty = (key: string, delta: number) => {
+    const target = cart.find((i) => i.key === key);
+    if (target && delta < 0) {
+      trackShopEvent("remove_from_cart", {
+        currency: "USD",
+        value: target.product.priceUsd * Math.abs(delta),
+        items: [toGaItem(target.product, target.option, Math.abs(delta))],
+      });
+    }
     setCart((prev) =>
       prev
         .map((i) => (i.key === key ? { ...i, qty: i.qty + delta } : i))
@@ -281,8 +402,15 @@ export default function App() {
       return;
     }
 
+    const checkoutItems = cart.map((i) => toGaItem(i.product, i.option, i.qty));
+    trackShopEvent("begin_checkout", {
+      currency: "USD",
+      value: subtotalUsd,
+      items: checkoutItems,
+    });
+
     if (!authenticated) {
-      login();
+      handlePrivyLogin("checkout");
       return;
     }
 
@@ -387,8 +515,17 @@ export default function App() {
         throw new Error(`Order dispatch failed (HTTP ${res.status}).`);
       }
 
+      const purchasedItems = cart.map((i) => toGaItem(i.product, i.option, i.qty));
       setOrderSuccess({ orderId, totalUsd: subtotalUsd, txHash: txHash || undefined, mode });
       setCart([]);
+      // Standard GA4 e-commerce purchase event
+      trackShopEvent("purchase", {
+        transaction_id: orderId,
+        value: subtotalUsd,
+        currency: "USD",
+        payment_type: mode === "onchain" ? `${payMethod}_usdc` : "privy_verified",
+        items: purchasedItems,
+      });
       trackShopEvent("shop_checkout_complete", {
         order_id: orderId,
         value: subtotalUsd,
@@ -442,7 +579,7 @@ export default function App() {
                 type="button"
                 className="cp-btn cp-btn-sm cp-btn-purple"
                 disabled={!ready}
-                onClick={() => login()}
+                onClick={() => handlePrivyLogin("nav")}
               >
                 <span className="cp-btn-badge" aria-hidden="true">⚡</span>
                 <span>Privy Login</span>
@@ -452,7 +589,7 @@ export default function App() {
             <button
               type="button"
               className="cp-btn cp-btn-sm"
-              onClick={() => setCartOpen(true)}
+              onClick={() => openCartDrawer("nav")}
             >
               <span className="cp-btn-badge" aria-hidden="true">{totalItems}</span>
               <span>Cart</span>
@@ -501,7 +638,13 @@ export default function App() {
               <button
                 type="button"
                 className="pdp-img-frame"
-                onClick={() => setZoomProduct(activeProduct)}
+                onClick={() => {
+                  setZoomProduct(activeProduct);
+                  trackShopEvent("product_image_zoom", {
+                    item_id: activeProduct.id,
+                    item_name: activeProduct.name,
+                  });
+                }}
                 aria-label={`Zoom ${activeProduct.name}`}
               >
                 <img
@@ -557,7 +700,17 @@ export default function App() {
                     <button
                       type="button"
                       className="size-guide-toggle"
-                      onClick={() => setSizeGuideOpen((prev) => !prev)}
+                      onClick={() => {
+                        setSizeGuideOpen((prev) => {
+                          if (!prev) {
+                            trackShopEvent("size_guide_open", {
+                              item_id: activeProduct.id,
+                              item_name: activeProduct.name,
+                            });
+                          }
+                          return !prev;
+                        });
+                      }}
                     >
                       📏 {sizeGuideOpen ? "Hide Size Guide" : "Size Guide"}
                     </button>
@@ -637,7 +790,7 @@ export default function App() {
                 <button
                   type="button"
                   className="cp-btn cp-btn-lg full-width"
-                  onClick={() => addToCart(activeProduct, pdpQty, true)}
+                  onClick={() => addToCart(activeProduct, pdpQty, true, "pdp")}
                 >
                   <span className="cp-btn-badge" aria-hidden="true">+</span>
                   <span>
@@ -678,7 +831,10 @@ export default function App() {
                 role="tab"
                 aria-selected={activeTab === "description"}
                 className={`pdp-tab-btn ${activeTab === "description" ? "active" : ""}`}
-                onClick={() => setActiveTab("description")}
+                onClick={() => {
+                  setActiveTab("description");
+                  trackShopEvent("product_tab_click", { tab: "description", item_id: activeProduct.id });
+                }}
               >
                 📝 Description
               </button>
@@ -687,7 +843,10 @@ export default function App() {
                 role="tab"
                 aria-selected={activeTab === "specs"}
                 className={`pdp-tab-btn ${activeTab === "specs" ? "active" : ""}`}
-                onClick={() => setActiveTab("specs")}
+                onClick={() => {
+                  setActiveTab("specs");
+                  trackShopEvent("product_tab_click", { tab: "specs", item_id: activeProduct.id });
+                }}
               >
                 🧵 Specs &amp; Materials
               </button>
@@ -696,7 +855,10 @@ export default function App() {
                 role="tab"
                 aria-selected={activeTab === "shipping"}
                 className={`pdp-tab-btn ${activeTab === "shipping" ? "active" : ""}`}
-                onClick={() => setActiveTab("shipping")}
+                onClick={() => {
+                  setActiveTab("shipping");
+                  trackShopEvent("product_tab_click", { tab: "shipping", item_id: activeProduct.id });
+                }}
               >
                 📦 Shipping &amp; Support
               </button>
@@ -769,7 +931,7 @@ export default function App() {
                     className="product-img-btn"
                     onClick={(e) => {
                       e.preventDefault();
-                      navigateToProduct(rec.id);
+                      navigateToProduct(rec.id, "recommended");
                     }}
                     aria-label={`View ${rec.name}`}
                   >
@@ -790,7 +952,7 @@ export default function App() {
                         className="product-name-link"
                         onClick={(e) => {
                           e.preventDefault();
-                          navigateToProduct(rec.id);
+                          navigateToProduct(rec.id, "recommended");
                         }}
                       >
                         {rec.name}
@@ -802,14 +964,14 @@ export default function App() {
                       <button
                         type="button"
                         className="rec-view-btn"
-                        onClick={() => navigateToProduct(rec.id)}
+                        onClick={() => navigateToProduct(rec.id, "recommended")}
                       >
                         View Details →
                       </button>
                       <button
                         type="button"
                         className="cp-btn cp-btn-sm"
-                        onClick={() => addToCart(rec, 1, true)}
+                        onClick={() => addToCart(rec, 1, true, "recommended")}
                       >
                         <span className="cp-btn-badge" aria-hidden="true">+</span>
                         <span>Add — ${rec.priceUsd}</span>
@@ -853,7 +1015,7 @@ export default function App() {
                       className="product-img-btn"
                       onClick={(e) => {
                         e.preventDefault();
-                        navigateToProduct(product.id);
+                        navigateToProduct(product.id, "catalog");
                       }}
                       aria-label={`View ${product.name}`}
                     >
@@ -874,7 +1036,7 @@ export default function App() {
                           className="product-name-link"
                           onClick={(e) => {
                             e.preventDefault();
-                            navigateToProduct(product.id);
+                            navigateToProduct(product.id, "catalog");
                           }}
                         >
                           {product.name}
@@ -904,7 +1066,7 @@ export default function App() {
                         <button
                           type="button"
                           className="cp-btn product-add-btn"
-                          onClick={() => addToCart(product, 1, true)}
+                          onClick={() => addToCart(product, 1, true, "catalog")}
                         >
                           <span className="cp-btn-badge" aria-hidden="true">+</span>
                           <span>Add to Cart — ${product.priceUsd}</span>
@@ -914,7 +1076,7 @@ export default function App() {
                           className="card-details-link"
                           onClick={(e) => {
                             e.preventDefault();
-                            navigateToProduct(product.id);
+                            navigateToProduct(product.id, "catalog");
                           }}
                         >
                           View Product Details →
@@ -1079,7 +1241,7 @@ export default function App() {
                         type="button"
                         className="cp-btn cp-btn-purple full-width"
                         disabled={!ready}
-                        onClick={() => login()}
+                        onClick={() => handlePrivyLogin("drawer")}
                       >
                         <span className="cp-btn-badge" aria-hidden="true">⚡</span>
                         <span>Sign In / Connect Wallet with Privy</span>

@@ -91,9 +91,9 @@ export const PRODUCTS: Product[] = [
     badgeColor: "#f97316",
     shadowColor: "#facc15",
     priceUsd: 69,
-    image: "/assets/shop/not-today-doomer-hat.jpg",
+    image: "/assets/shop/not-today-doomer-hat.jpg?v=2",
     description:
-      "Washed black unstructured cotton twill cap with raised white 'NOT TODAY DOOMER' embroidery, pixel U side mark, UNSTOPPABLE CODE back arch, and brass buckle.",
+      "Washed black unstructured cotton twill cap with raised white 'NOT TODAY DOOMER' embroidery, UNSTOPPABLE CODE back arch, and brass buckle.",
     optionsLabel: "Size",
     options: ["One Size (Adjustable)"],
   },

@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from "react";
+import React, { useCallback, useEffect, useMemo, useState } from "react";
 import { usePrivy, useWallets } from "@privy-io/react-auth";
 import {
   useSignAndSendTransaction as useSolanaSignAndSend,
@@ -9,6 +9,8 @@ import {
   PRIVY_SERVER_WALLET_EVM,
   PRIVY_SERVER_WALLET_SOLANA,
   PRODUCTS,
+  getProductById,
+  getRecommendedProducts,
   type Product,
 } from "./config";
 import { payEvmUsdc, paySolanaUsdc, type EvmChainChoice } from "./usdcPay";
@@ -16,6 +18,12 @@ import { payEvmUsdc, paySolanaUsdc, type EvmChainChoice } from "./usdcPay";
 interface CartItem {
   key: string;
   product: Product;
+  option: string;
+  qty: number;
+}
+
+interface StoredCartEntry {
+  productId: string;
   option: string;
   qty: number;
 }
@@ -33,10 +41,51 @@ interface ShippingInfo {
 }
 
 type PayMethod = "solana" | "base" | "ethereum";
+type DetailTab = "description" | "specs" | "shipping";
+
+const CART_STORAGE_KEY = "uc_shop_cart_v1";
 
 function shortAddr(addr: string | undefined): string {
   if (!addr) return "";
   return addr.length > 12 ? `${addr.slice(0, 6)}…${addr.slice(-4)}` : addr;
+}
+
+function readProductIdFromUrl(): string | null {
+  try {
+    const params = new URLSearchParams(window.location.search);
+    const fromQuery = params.get("product");
+    if (fromQuery && getProductById(fromQuery)) return fromQuery;
+
+    const hashMatch = window.location.hash.match(/^#\/?product\/([^/?#]+)/);
+    if (hashMatch && getProductById(hashMatch[1])) return hashMatch[1];
+  } catch {
+    // ignore URL parse errors
+  }
+  return null;
+}
+
+function loadSavedCart(): CartItem[] {
+  try {
+    const raw = window.localStorage.getItem(CART_STORAGE_KEY);
+    if (!raw) return [];
+    const parsed = JSON.parse(raw) as StoredCartEntry[];
+    if (!Array.isArray(parsed)) return [];
+    const hydrated: CartItem[] = [];
+    for (const entry of parsed) {
+      const product = getProductById(entry.productId);
+      if (!product || !entry.qty || entry.qty < 1) continue;
+      const option = product.options.includes(entry.option) ? entry.option : product.options[0];
+      hydrated.push({
+        key: `${product.id}__${option}`,
+        product,
+        option,
+        qty: Math.min(99, Math.floor(entry.qty)),
+      });
+    }
+    return hydrated;
+  } catch {
+    return [];
+  }
 }
 
 function trackShopEvent(eventName: string, params?: Record<string, unknown>) {
@@ -58,10 +107,15 @@ export default function App() {
   const { wallets: solanaWallets } = useSolanaWallets();
   const { signAndSendTransaction } = useSolanaSignAndSend();
 
+  const [activeProductId, setActiveProductId] = useState<string | null>(() => readProductIdFromUrl());
+  const [pdpQty, setPdpQty] = useState<number>(1);
+  const [activeTab, setActiveTab] = useState<DetailTab>("description");
+  const [sizeGuideOpen, setSizeGuideOpen] = useState<boolean>(false);
+
   const [selectedOptions, setSelectedOptions] = useState<Record<string, string>>(() =>
     Object.fromEntries(PRODUCTS.map((p) => [p.id, p.options[p.options.length > 2 ? 2 : 0]])),
   );
-  const [cart, setCart] = useState<CartItem[]>([]);
+  const [cart, setCart] = useState<CartItem[]>(() => loadSavedCart());
   const [cartOpen, setCartOpen] = useState(false);
   const [zoomProduct, setZoomProduct] = useState<Product | null>(null);
 
@@ -86,6 +140,70 @@ export default function App() {
     txHash?: string;
     mode: "onchain" | "reserved";
   } | null>(null);
+
+  const activeProduct = useMemo(() => getProductById(activeProductId), [activeProductId]);
+  const recommendedProducts = useMemo(
+    () => (activeProduct ? getRecommendedProducts(activeProduct) : []),
+    [activeProduct],
+  );
+
+  // Persist cart across page navigation & reloads
+  useEffect(() => {
+    try {
+      const serialized: StoredCartEntry[] = cart.map((i) => ({
+        productId: i.product.id,
+        option: i.option,
+        qty: i.qty,
+      }));
+      window.localStorage.setItem(CART_STORAGE_KEY, JSON.stringify(serialized));
+    } catch {
+      // ignore storage errors
+    }
+  }, [cart]);
+
+  // Listen to browser Back/Forward buttons
+  useEffect(() => {
+    const onPopState = () => {
+      setActiveProductId(readProductIdFromUrl());
+      setPdpQty(1);
+      setActiveTab("description");
+      setSizeGuideOpen(false);
+      window.scrollTo({ top: 0, behavior: "smooth" });
+    };
+    window.addEventListener("popstate", onPopState);
+    return () => window.removeEventListener("popstate", onPopState);
+  }, []);
+
+  // Update page title & analytics when viewing a product
+  useEffect(() => {
+    if (activeProduct) {
+      document.title = `${activeProduct.name} ($${activeProduct.priceUsd}) — Unstoppable Code Shop`;
+      trackShopEvent("view_item", {
+        item_id: activeProduct.id,
+        item_name: activeProduct.name,
+        value: activeProduct.priceUsd,
+        currency: "USD",
+      });
+    } else {
+      document.title = "Shop — Unstoppable Code Merch ($69)";
+    }
+  }, [activeProduct]);
+
+  const navigateToProduct = useCallback((productId: string | null) => {
+    const url = new URL(window.location.href);
+    if (productId) {
+      url.searchParams.set("product", productId);
+    } else {
+      url.searchParams.delete("product");
+    }
+    url.hash = "";
+    window.history.pushState({ productId }, "", url.toString());
+    setActiveProductId(productId);
+    setPdpQty(1);
+    setActiveTab("description");
+    setSizeGuideOpen(false);
+    window.scrollTo({ top: 0, behavior: "smooth" });
+  }, []);
 
   // Auto-fill email from Privy user when logged in
   useEffect(() => {
@@ -114,25 +232,36 @@ export default function App() {
     shortAddr(primaryEvmWallet?.address) ||
     "Connected";
 
-  const addToCart = (product: Product) => {
+  const addToCart = (product: Product, qtyToAdd = 1, openDrawer = true) => {
     const option = selectedOptions[product.id] || product.options[0];
     const key = `${product.id}__${option}`;
+    const safeQty = Math.max(1, Math.min(20, qtyToAdd));
     setCart((prev) => {
       const existing = prev.find((i) => i.key === key);
       if (existing) {
-        return prev.map((i) => (i.key === key ? { ...i, qty: i.qty + 1 } : i));
+        return prev.map((i) => (i.key === key ? { ...i, qty: i.qty + safeQty } : i));
       }
-      return [...prev, { key, product, option, qty: 1 }];
+      return [...prev, { key, product, option, qty: safeQty }];
     });
     setOrderSuccess(null);
     setStatusError(null);
-    setCartOpen(true);
+    if (openDrawer) {
+      setCartOpen(true);
+    }
     trackShopEvent("shop_add_to_cart", {
       item_id: product.id,
       item_name: product.name,
       variant: option,
-      value: product.priceUsd,
+      quantity: safeQty,
+      value: product.priceUsd * safeQty,
     });
+  };
+
+  const handleBuyNow = (product: Product, qtyToAdd: number) => {
+    addToCart(product, qtyToAdd, true);
+    if (!authenticated && ready) {
+      login();
+    }
   };
 
   const updateQty = (key: string, delta: number) => {
@@ -286,7 +415,17 @@ export default function App() {
               <span className="brand-cube" aria-hidden="true">U</span>
               <span className="brand-name">unstoppablecode.com</span>
             </a>
-            <a href="/" className="back-home-link">← Main Site</a>
+            {activeProduct ? (
+              <button
+                type="button"
+                className="back-home-link back-shop-btn"
+                onClick={() => navigateToProduct(null)}
+              >
+                ← All Merch
+              </button>
+            ) : (
+              <a href="/" className="back-home-link">← Main Site</a>
+            )}
           </div>
 
           <div className="shop-nav-right">
@@ -322,84 +461,473 @@ export default function App() {
         </div>
       </nav>
 
-      {/* Shop Header */}
-      <header className="shop-hero">
-        <div className="shop-hero-inner">
-          <div className="shop-hero-badges">
-            <span className="order-badge badge-gold">🛍️ OFFICIAL MERCH DROP</span>
-            <span className="order-badge badge-green">ALL ITEMS $69</span>
-            <span className="order-badge badge-purple">PRIVY CHECKOUT</span>
-          </div>
-          <h1 className="shop-title">Unstoppable Code Shop</h1>
-          <p className="shop-subtitle">
-            Limited-run <strong>AI Hollywood</strong> &amp; <strong>Unstoppable Code</strong> gear. Every drop is <strong>$69</strong> (stickers come in a <strong>100-pack</strong>) — sign in with <strong>Privy</strong> to check out in seconds.
-          </p>
-        </div>
-      </header>
-
-      {/* Product Grid */}
-      <main className="shop-main">
-        <div className="shop-grid">
-          {PRODUCTS.map((product) => {
-            const chosen = selectedOptions[product.id] || product.options[0];
-            return (
-              <article
-                key={product.id}
-                className="product-card"
-                style={{ "--card-shadow": product.shadowColor } as React.CSSProperties}
+      {activeProduct ? (
+        /* ================= INNER E-COMMERCE PRODUCT PAGE (PDP) ================= */
+        <main className="pdp-main">
+          {/* Breadcrumbs */}
+          <div className="pdp-breadcrumb-bar">
+            <nav className="pdp-breadcrumbs" aria-label="Breadcrumb">
+              <a href="/">Home</a>
+              <span className="crumb-sep">/</span>
+              <a
+                href="/shop/"
+                onClick={(e) => {
+                  e.preventDefault();
+                  navigateToProduct(null);
+                }}
               >
-                <button
-                  type="button"
-                  className="product-img-btn"
-                  onClick={() => setZoomProduct(product)}
-                  aria-label={`Zoom ${product.name}`}
+                Shop
+              </a>
+              <span className="crumb-sep">/</span>
+              <span className="crumb-current">{activeProduct.name}</span>
+            </nav>
+
+            <button
+              type="button"
+              className="pdp-back-pill"
+              onClick={() => navigateToProduct(null)}
+            >
+              ← Back to Shop
+            </button>
+          </div>
+
+          {/* Primary 2-Column Product Hero Card */}
+          <section
+            className="pdp-hero-card"
+            style={{ "--card-shadow": activeProduct.shadowColor } as React.CSSProperties}
+          >
+            {/* Left: Gallery */}
+            <div className="pdp-gallery-col">
+              <button
+                type="button"
+                className="pdp-img-frame"
+                onClick={() => setZoomProduct(activeProduct)}
+                aria-label={`Zoom ${activeProduct.name}`}
+              >
+                <img
+                  src={activeProduct.image}
+                  alt={activeProduct.name}
+                  className="pdp-main-img"
+                />
+                <span
+                  className="product-badge"
+                  style={{ backgroundColor: activeProduct.badgeColor }}
                 >
-                  <img src={product.image} alt={product.name} className="product-img" loading="lazy" />
-                  <span
-                    className="product-badge"
-                    style={{ backgroundColor: product.badgeColor }}
-                  >
-                    {product.badge}
+                  {activeProduct.badge}
+                </span>
+                <span className="pdp-zoom-hint">🔍 Click to Zoom</span>
+              </button>
+
+              <div className="pdp-trust-strip">
+                <div className="trust-pill">🚀 Worldwide Shipping</div>
+                <div className="trust-pill">⚡ Privy Checkout</div>
+                <div className="trust-pill">✨ Limited Drop</div>
+              </div>
+            </div>
+
+            {/* Right: Buy Box */}
+            <div className="pdp-buy-col">
+              <div className="pdp-meta-row">
+                <span className="pdp-category-tag">{activeProduct.category}</span>
+                <span className="pdp-stock-pill">
+                  <span className="stock-dot" aria-hidden="true" />
+                  In Stock
+                </span>
+              </div>
+
+              <h1 className="pdp-title">{activeProduct.name}</h1>
+              <p className="pdp-tagline">{activeProduct.tagline}</p>
+
+              <div className="pdp-price-row">
+                <span className="pdp-price-badge">${activeProduct.priceUsd}</span>
+                <div className="pdp-price-notes">
+                  <strong>USDC / Privy Checkout</strong>
+                  <span>{activeProduct.edition} • SKU: {activeProduct.sku}</span>
+                </div>
+              </div>
+
+              {/* Option / Size Selector */}
+              <div className="pdp-option-block">
+                <div className="pdp-option-header">
+                  <span className="options-label">
+                    {activeProduct.optionsLabel}:{" "}
+                    <strong>{selectedOptions[activeProduct.id] || activeProduct.options[0]}</strong>
                   </span>
-                  <span className="product-price-tag">${product.priceUsd}</span>
-                </button>
+                  {activeProduct.sizeGuide && (
+                    <button
+                      type="button"
+                      className="size-guide-toggle"
+                      onClick={() => setSizeGuideOpen((prev) => !prev)}
+                    >
+                      📏 {sizeGuideOpen ? "Hide Size Guide" : "Size Guide"}
+                    </button>
+                  )}
+                </div>
 
-                <div className="product-body">
-                  <h2 className="product-name">{product.name}</h2>
-                  <p className="product-desc">{product.description}</p>
+                <div className="options-row pdp-options-row">
+                  {activeProduct.options.map((opt) => {
+                    const isSelected =
+                      (selectedOptions[activeProduct.id] || activeProduct.options[0]) === opt;
+                    return (
+                      <button
+                        key={opt}
+                        type="button"
+                        className={`option-pill pdp-option-pill ${isSelected ? "active" : ""}`}
+                        onClick={() =>
+                          setSelectedOptions((prev) => ({ ...prev, [activeProduct.id]: opt }))
+                        }
+                      >
+                        {opt}
+                      </button>
+                    );
+                  })}
+                </div>
 
-                  <div className="product-options">
-                    <div className="options-label">{product.optionsLabel}:</div>
-                    <div className="options-row">
-                      {product.options.map((opt) => (
-                        <button
-                          key={opt}
-                          type="button"
-                          className={`option-pill ${chosen === opt ? "active" : ""}`}
-                          onClick={() =>
-                            setSelectedOptions((prev) => ({ ...prev, [product.id]: opt }))
-                          }
-                        >
-                          {opt}
-                        </button>
-                      ))}
-                    </div>
+                {sizeGuideOpen && activeProduct.sizeGuide && (
+                  <div className="size-guide-box">
+                    <div className="size-guide-title">Unisex Studio Fit Measurements (Inches)</div>
+                    <table className="size-guide-table">
+                      <thead>
+                        <tr>
+                          <th>Size</th>
+                          <th>Chest</th>
+                          <th>Body Length</th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {activeProduct.sizeGuide.map((row) => (
+                          <tr key={row.size}>
+                            <td><strong>{row.size}</strong></td>
+                            <td>{row.chest}</td>
+                            <td>{row.length}</td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
                   </div>
+                )}
+              </div>
 
+              {/* Quantity Selector */}
+              <div className="pdp-qty-block">
+                <span className="options-label">Quantity:</span>
+                <div className="pdp-qty-control">
                   <button
                     type="button"
-                    className="cp-btn product-add-btn"
-                    onClick={() => addToCart(product)}
+                    className="pdp-qty-btn"
+                    onClick={() => setPdpQty((q) => Math.max(1, q - 1))}
+                    aria-label="Decrease quantity"
                   >
-                    <span className="cp-btn-badge" aria-hidden="true">+</span>
-                    <span>Add to Cart — ${product.priceUsd}</span>
+                    −
+                  </button>
+                  <span className="pdp-qty-num">{pdpQty}</span>
+                  <button
+                    type="button"
+                    className="pdp-qty-btn"
+                    onClick={() => setPdpQty((q) => Math.min(20, q + 1))}
+                    aria-label="Increase quantity"
+                  >
+                    +
                   </button>
                 </div>
-              </article>
-            );
-          })}
-        </div>
-      </main>
+              </div>
+
+              {/* CTA Buttons */}
+              <div className="pdp-cta-stack">
+                <button
+                  type="button"
+                  className="cp-btn cp-btn-lg full-width"
+                  onClick={() => addToCart(activeProduct, pdpQty, true)}
+                >
+                  <span className="cp-btn-badge" aria-hidden="true">+</span>
+                  <span>
+                    Add to Cart — ${activeProduct.priceUsd * pdpQty}
+                  </span>
+                </button>
+
+                <button
+                  type="button"
+                  className="cp-btn cp-btn-lg cp-btn-purple full-width"
+                  onClick={() => handleBuyNow(activeProduct, pdpQty)}
+                >
+                  <span className="cp-btn-badge" aria-hidden="true">⚡</span>
+                  <span>Buy Now with Privy</span>
+                </button>
+              </div>
+
+              {/* Key Highlights */}
+              <div className="pdp-highlights-box">
+                <div className="pdp-highlights-title">Why You'll Love It</div>
+                <ul className="pdp-highlights-list">
+                  {activeProduct.highlights.map((item) => (
+                    <li key={item}>
+                      <span className="check-dot" aria-hidden="true">✓</span>
+                      <span>{item}</span>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            </div>
+          </section>
+
+          {/* Product Details Tabs Card (Description / Specs / Shipping) */}
+          <section className="pdp-details-card">
+            <div className="pdp-tabs" role="tablist">
+              <button
+                type="button"
+                role="tab"
+                aria-selected={activeTab === "description"}
+                className={`pdp-tab-btn ${activeTab === "description" ? "active" : ""}`}
+                onClick={() => setActiveTab("description")}
+              >
+                📝 Description
+              </button>
+              <button
+                type="button"
+                role="tab"
+                aria-selected={activeTab === "specs"}
+                className={`pdp-tab-btn ${activeTab === "specs" ? "active" : ""}`}
+                onClick={() => setActiveTab("specs")}
+              >
+                🧵 Specs &amp; Materials
+              </button>
+              <button
+                type="button"
+                role="tab"
+                aria-selected={activeTab === "shipping"}
+                className={`pdp-tab-btn ${activeTab === "shipping" ? "active" : ""}`}
+                onClick={() => setActiveTab("shipping")}
+              >
+                📦 Shipping &amp; Support
+              </button>
+            </div>
+
+            <div className="pdp-tab-panel">
+              {activeTab === "description" && (
+                <div className="pdp-story-copy">
+                  {activeProduct.longDescription.map((para, idx) => (
+                    <p key={idx}>{para}</p>
+                  ))}
+                </div>
+              )}
+
+              {activeTab === "specs" && (
+                <div className="pdp-specs-grid">
+                  {activeProduct.specs.map((spec) => (
+                    <div key={spec.label} className="pdp-spec-row">
+                      <span className="pdp-spec-label">{spec.label}</span>
+                      <span className="pdp-spec-val">{spec.value}</span>
+                    </div>
+                  ))}
+                </div>
+              )}
+
+              {activeTab === "shipping" && (
+                <div className="pdp-shipping-panel">
+                  <p>
+                    <strong>Fulfillment &amp; Delivery:</strong> {activeProduct.shippingNote}
+                  </p>
+                  <p>
+                    <strong>Privy Checkout:</strong> Sign in with email, Solana wallet, or EVM wallet via Privy to confirm your order in seconds. Order receipts &amp; tracking updates are sent directly to your checkout email.
+                  </p>
+                  <p>
+                    <strong>Questions or Exchanges?</strong> Email our studio fulfillment team anytime at{" "}
+                    <a href={`mailto:${ORDER_NOTIFICATION_EMAIL}`}>{ORDER_NOTIFICATION_EMAIL}</a>.
+                  </p>
+                </div>
+              )}
+            </div>
+          </section>
+
+          {/* Recommended Products ("You May Also Like") */}
+          <section className="pdp-recommended-section" aria-labelledby="recommended-heading">
+            <div className="pdp-rec-header">
+              <div>
+                <span className="order-badge badge-gold">✨ COMPLETE THE DROP</span>
+                <h2 id="recommended-heading" className="pdp-rec-title">
+                  You May Also Like
+                </h2>
+              </div>
+              <button
+                type="button"
+                className="pdp-back-pill"
+                onClick={() => navigateToProduct(null)}
+              >
+                View All {PRODUCTS.length} Items →
+              </button>
+            </div>
+
+            <div className="rec-grid">
+              {recommendedProducts.map((rec) => (
+                <article
+                  key={rec.id}
+                  className="product-card rec-card"
+                  style={{ "--card-shadow": rec.shadowColor } as React.CSSProperties}
+                >
+                  <a
+                    href={`/shop/?product=${rec.id}`}
+                    className="product-img-btn"
+                    onClick={(e) => {
+                      e.preventDefault();
+                      navigateToProduct(rec.id);
+                    }}
+                    aria-label={`View ${rec.name}`}
+                  >
+                    <img src={rec.image} alt={rec.name} className="product-img" loading="lazy" />
+                    <span
+                      className="product-badge"
+                      style={{ backgroundColor: rec.badgeColor }}
+                    >
+                      {rec.badge}
+                    </span>
+                    <span className="product-price-tag">${rec.priceUsd}</span>
+                  </a>
+
+                  <div className="product-body">
+                    <h3 className="product-name">
+                      <a
+                        href={`/shop/?product=${rec.id}`}
+                        className="product-name-link"
+                        onClick={(e) => {
+                          e.preventDefault();
+                          navigateToProduct(rec.id);
+                        }}
+                      >
+                        {rec.name}
+                      </a>
+                    </h3>
+                    <p className="product-desc">{rec.description}</p>
+
+                    <div className="rec-card-actions">
+                      <button
+                        type="button"
+                        className="rec-view-btn"
+                        onClick={() => navigateToProduct(rec.id)}
+                      >
+                        View Details →
+                      </button>
+                      <button
+                        type="button"
+                        className="cp-btn cp-btn-sm"
+                        onClick={() => addToCart(rec, 1, true)}
+                      >
+                        <span className="cp-btn-badge" aria-hidden="true">+</span>
+                        <span>Add — ${rec.priceUsd}</span>
+                      </button>
+                    </div>
+                  </div>
+                </article>
+              ))}
+            </div>
+          </section>
+        </main>
+      ) : (
+        /* ================= MAIN SHOP CATALOG GRID ================= */
+        <>
+          <header className="shop-hero">
+            <div className="shop-hero-inner">
+              <div className="shop-hero-badges">
+                <span className="order-badge badge-gold">🛍️ OFFICIAL MERCH DROP</span>
+                <span className="order-badge badge-green">ALL ITEMS $69</span>
+                <span className="order-badge badge-purple">PRIVY CHECKOUT</span>
+              </div>
+              <h1 className="shop-title">Unstoppable Code Shop</h1>
+              <p className="shop-subtitle">
+                Limited-run <strong>AI Hollywood</strong> &amp; <strong>Unstoppable Code</strong> gear. Every drop is <strong>$69</strong> (stickers come in a <strong>100-pack</strong>) — click any piece for full details or sign in with <strong>Privy</strong> to check out in seconds.
+              </p>
+            </div>
+          </header>
+
+          <main className="shop-main">
+            <div className="shop-grid">
+              {PRODUCTS.map((product) => {
+                const chosen = selectedOptions[product.id] || product.options[0];
+                return (
+                  <article
+                    key={product.id}
+                    className="product-card"
+                    style={{ "--card-shadow": product.shadowColor } as React.CSSProperties}
+                  >
+                    <a
+                      href={`/shop/?product=${product.id}`}
+                      className="product-img-btn"
+                      onClick={(e) => {
+                        e.preventDefault();
+                        navigateToProduct(product.id);
+                      }}
+                      aria-label={`View ${product.name}`}
+                    >
+                      <img src={product.image} alt={product.name} className="product-img" loading="lazy" />
+                      <span
+                        className="product-badge"
+                        style={{ backgroundColor: product.badgeColor }}
+                      >
+                        {product.badge}
+                      </span>
+                      <span className="product-price-tag">${product.priceUsd}</span>
+                    </a>
+
+                    <div className="product-body">
+                      <h2 className="product-name">
+                        <a
+                          href={`/shop/?product=${product.id}`}
+                          className="product-name-link"
+                          onClick={(e) => {
+                            e.preventDefault();
+                            navigateToProduct(product.id);
+                          }}
+                        >
+                          {product.name}
+                        </a>
+                      </h2>
+                      <p className="product-desc">{product.description}</p>
+
+                      <div className="product-options">
+                        <div className="options-label">{product.optionsLabel}:</div>
+                        <div className="options-row">
+                          {product.options.map((opt) => (
+                            <button
+                              key={opt}
+                              type="button"
+                              className={`option-pill ${chosen === opt ? "active" : ""}`}
+                              onClick={() =>
+                                setSelectedOptions((prev) => ({ ...prev, [product.id]: opt }))
+                              }
+                            >
+                              {opt}
+                            </button>
+                          ))}
+                        </div>
+                      </div>
+
+                      <div className="card-cta-group">
+                        <button
+                          type="button"
+                          className="cp-btn product-add-btn"
+                          onClick={() => addToCart(product, 1, true)}
+                        >
+                          <span className="cp-btn-badge" aria-hidden="true">+</span>
+                          <span>Add to Cart — ${product.priceUsd}</span>
+                        </button>
+                        <a
+                          href={`/shop/?product=${product.id}`}
+                          className="card-details-link"
+                          onClick={(e) => {
+                            e.preventDefault();
+                            navigateToProduct(product.id);
+                          }}
+                        >
+                          View Product Details →
+                        </a>
+                      </div>
+                    </div>
+                  </article>
+                );
+              })}
+            </div>
+          </main>
+        </>
+      )}
 
       {/* Footer */}
       <footer className="shop-footer">
@@ -409,6 +937,15 @@ export default function App() {
           </span>
           <div className="shop-footer-links">
             <a href="/">Home</a>
+            <a
+              href="/shop/"
+              onClick={(e) => {
+                e.preventDefault();
+                navigateToProduct(null);
+              }}
+            >
+              All Merch
+            </a>
             <a href="/#contact">Support</a>
             <a href={`mailto:${ORDER_NOTIFICATION_EMAIL}`}>Order Help</a>
           </div>

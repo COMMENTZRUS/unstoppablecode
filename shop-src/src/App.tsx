@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { usePrivy, useWallets } from "@privy-io/react-auth";
+import { useFundWallet, usePrivy, useWallets } from "@privy-io/react-auth";
 import {
+  useFundWallet as useSolanaFundWallet,
   useSignAndSendTransaction as useSolanaSignAndSend,
   useWallets as useSolanaWallets,
 } from "@privy-io/react-auth/solana";
@@ -15,7 +16,14 @@ import {
   getRecommendedProducts,
   type Product,
 } from "./config";
-import { payEvmUsdc, paySolanaUsdc, type EvmChainChoice } from "./usdcPay";
+import {
+  encodeBase58,
+  fetchEvmUsdcBalance,
+  fetchSolanaUsdcBalance,
+  payEvmUsdc,
+  paySolanaUsdc,
+  type EvmChainChoice,
+} from "./usdcPay";
 
 interface CartItem {
   key: string;
@@ -133,6 +141,15 @@ export default function App() {
   const { wallets: evmWallets } = useWallets();
   const { wallets: solanaWallets } = useSolanaWallets();
   const { signAndSendTransaction } = useSolanaSignAndSend();
+  const { fundWallet: fundEvmWallet } = useFundWallet();
+  const { fundWallet: fundSolanaWallet } = useSolanaFundWallet();
+
+  const [usdcBalances, setUsdcBalances] = useState<{
+    solana: number | null;
+    base: number | null;
+    ethereum: number | null;
+  }>({ solana: null, base: null, ethereum: null });
+  const [loadingBalances, setLoadingBalances] = useState(false);
 
   const [activeProductId, setActiveProductId] = useState<string | null>(() => readProductIdFromUrl());
   const [pdpQty, setPdpQty] = useState<number>(1);
@@ -294,6 +311,87 @@ export default function App() {
   const hasSolanaTreasury = Boolean(PRIVY_SERVER_WALLET_SOLANA.trim());
   const hasEvmTreasury = Boolean(PRIVY_SERVER_WALLET_EVM.trim());
   const hasAnyTreasury = hasSolanaTreasury || hasEvmTreasury;
+
+  const refreshUsdcBalances = useCallback(async () => {
+    if (!authenticated) {
+      setUsdcBalances({ solana: null, base: null, ethereum: null });
+      return;
+    }
+    setLoadingBalances(true);
+    try {
+      const [solBal, baseBal, ethBal] = await Promise.all([
+        primarySolWallet?.address
+          ? fetchSolanaUsdcBalance(primarySolWallet.address)
+          : Promise.resolve(null),
+        primaryEvmWallet?.address
+          ? fetchEvmUsdcBalance(primaryEvmWallet.address, "base")
+          : Promise.resolve(null),
+        primaryEvmWallet?.address
+          ? fetchEvmUsdcBalance(primaryEvmWallet.address, "ethereum")
+          : Promise.resolve(null),
+      ]);
+      setUsdcBalances({ solana: solBal, base: baseBal, ethereum: ethBal });
+    } finally {
+      setLoadingBalances(false);
+    }
+  }, [authenticated, primarySolWallet?.address, primaryEvmWallet?.address]);
+
+  useEffect(() => {
+    if (authenticated && cartOpen) {
+      void refreshUsdcBalances();
+    }
+  }, [authenticated, cartOpen, refreshUsdcBalances]);
+
+  const activeUsdcBalance =
+    payMethod === "solana"
+      ? usdcBalances.solana
+      : payMethod === "base"
+        ? usdcBalances.base
+        : usdcBalances.ethereum;
+
+  const hasEnoughUsdc =
+    typeof activeUsdcBalance === "number" && activeUsdcBalance >= subtotalUsd;
+
+  const handleFundUsdc = async () => {
+    const amountStr = String(Math.max(1, subtotalUsd));
+    trackShopEvent("privy_fund_usdc_click", {
+      chain: payMethod,
+      amount: subtotalUsd,
+    });
+    try {
+      if (payMethod === "solana") {
+        if (!primarySolWallet?.address) {
+          setStatusError("Connect a Solana wallet in Privy first to fund Solana USDC.");
+          return;
+        }
+        await fundSolanaWallet({
+          address: primarySolWallet.address,
+          options: {
+            chain: "solana:mainnet",
+            asset: "USDC",
+            amount: amountStr,
+          },
+        });
+      } else {
+        if (!primaryEvmWallet?.address) {
+          setStatusError("Connect an EVM wallet in Privy first to fund Base/Ethereum USDC.");
+          return;
+        }
+        await fundEvmWallet({
+          address: primaryEvmWallet.address,
+          options: {
+            chain: { id: payMethod === "base" ? 8453 : 1 },
+            asset: "USDC",
+            amount: amountStr,
+          },
+        });
+      }
+      void refreshUsdcBalances();
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : "Could not open Privy USDC funding flow.";
+      setStatusError(msg);
+    }
+  };
 
   const userDisplay =
     user?.email?.address ||
@@ -460,7 +558,7 @@ export default function App() {
             });
             return typeof res === "string"
               ? res
-              : Buffer.from((res as { signature: Uint8Array }).signature).toString("base64");
+              : encodeBase58((res as { signature: Uint8Array }).signature);
           },
         });
         mode = "onchain";
@@ -484,6 +582,7 @@ export default function App() {
         body: JSON.stringify({
           orderId,
           txHash: txHash || undefined,
+          payMethod: txHash ? payMethod : undefined,
           recipient: {
             fullName: shipping.fullName.trim(),
             email: shipping.email.trim(),
@@ -1292,15 +1391,101 @@ export default function App() {
                     <div className="checkout-step-title">1. Privy Checkout Account</div>
                     {authenticated ? (
                       <div className="privy-connected-info">
-                        <div>
-                          <strong>Signed in:</strong> {userDisplay}
+                        <div className="privy-info-top">
+                          <span>
+                            <strong>Signed in:</strong> {userDisplay}
+                          </span>
+                          <button
+                            type="button"
+                            className="usdc-refresh-btn"
+                            disabled={loadingBalances}
+                            onClick={() => void refreshUsdcBalances()}
+                            title="Refresh USDC balances"
+                          >
+                            {loadingBalances ? "Checking…" : "↻ Refresh USDC"}
+                          </button>
                         </div>
+
                         {primarySolWallet && (
-                          <div className="wallet-line">Solana: <code>{shortAddr(primarySolWallet.address)}</code></div>
+                          <div className="wallet-line">
+                            <span>
+                              Solana: <code>{shortAddr(primarySolWallet.address)}</code>
+                            </span>
+                            <strong className="usdc-bal-pill">
+                              {usdcBalances.solana === null
+                                ? "— USDC"
+                                : `${usdcBalances.solana.toFixed(2)} USDC`}
+                            </strong>
+                          </div>
                         )}
                         {primaryEvmWallet && (
-                          <div className="wallet-line">EVM: <code>{shortAddr(primaryEvmWallet.address)}</code></div>
+                          <>
+                            <div className="wallet-line">
+                              <span>
+                                Base: <code>{shortAddr(primaryEvmWallet.address)}</code>
+                              </span>
+                              <strong className="usdc-bal-pill">
+                                {usdcBalances.base === null
+                                  ? "— USDC"
+                                  : `${usdcBalances.base.toFixed(2)} USDC`}
+                              </strong>
+                            </div>
+                            <div className="wallet-line">
+                              <span>
+                                Ethereum: <code>{shortAddr(primaryEvmWallet.address)}</code>
+                              </span>
+                              <strong className="usdc-bal-pill">
+                                {usdcBalances.ethereum === null
+                                  ? "— USDC"
+                                  : `${usdcBalances.ethereum.toFixed(2)} USDC`}
+                              </strong>
+                            </div>
+                          </>
                         )}
+
+                        <div className="pay-chain-row">
+                          <span className="options-label">USDC Network:</span>
+                          <div className="options-row">
+                            <button
+                              type="button"
+                              className={`option-pill ${payMethod === "solana" ? "active" : ""}`}
+                              onClick={() => setPayMethod("solana")}
+                            >
+                              Solana USDC
+                            </button>
+                            <button
+                              type="button"
+                              className={`option-pill ${payMethod === "base" ? "active" : ""}`}
+                              onClick={() => setPayMethod("base")}
+                            >
+                              Base USDC
+                            </button>
+                            <button
+                              type="button"
+                              className={`option-pill ${payMethod === "ethereum" ? "active" : ""}`}
+                              onClick={() => setPayMethod("ethereum")}
+                            >
+                              Ethereum USDC
+                            </button>
+                          </div>
+                        </div>
+
+                        <div className="usdc-status-row">
+                          <span
+                            className={`usdc-status-tag ${hasEnoughUsdc ? "ready" : "low"}`}
+                          >
+                            {hasEnoughUsdc
+                              ? `✓ Ready (${activeUsdcBalance?.toFixed(2)} USDC)`
+                              : `Need $${subtotalUsd} USDC on ${payMethod.toUpperCase()}`}
+                          </span>
+                          <button
+                            type="button"
+                            className="usdc-fund-btn"
+                            onClick={() => void handleFundUsdc()}
+                          >
+                            + Add / Buy USDC
+                          </button>
+                        </div>
                       </div>
                     ) : (
                       <button
@@ -1312,41 +1497,6 @@ export default function App() {
                         <span className="cp-btn-badge" aria-hidden="true">⚡</span>
                         <span>Sign In / Connect Wallet with Privy</span>
                       </button>
-                    )}
-
-                    {hasAnyTreasury && (
-                      <div className="pay-chain-row">
-                        <span className="options-label">Pay USDC on:</span>
-                        <div className="options-row">
-                          {hasSolanaTreasury && (
-                            <button
-                              type="button"
-                              className={`option-pill ${payMethod === "solana" ? "active" : ""}`}
-                              onClick={() => setPayMethod("solana")}
-                            >
-                              Solana USDC
-                            </button>
-                          )}
-                          {hasEvmTreasury && (
-                            <>
-                              <button
-                                type="button"
-                                className={`option-pill ${payMethod === "base" ? "active" : ""}`}
-                                onClick={() => setPayMethod("base")}
-                              >
-                                Base USDC
-                              </button>
-                              <button
-                                type="button"
-                                className={`option-pill ${payMethod === "ethereum" ? "active" : ""}`}
-                                onClick={() => setPayMethod("ethereum")}
-                              >
-                                Ethereum USDC
-                              </button>
-                            </>
-                          )}
-                        </div>
-                      </div>
                     )}
                   </div>
 

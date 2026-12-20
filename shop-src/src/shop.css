@@ -1291,17 +1291,101 @@ code {
   background: #ffffff;
   border: 1.5px solid #18181b;
   border-radius: 6px;
-  padding: 0.55rem 0.7rem;
+  padding: 0.65rem 0.75rem;
   font-size: 0.8rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+}
+
+.privy-info-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.4rem;
+  flex-wrap: wrap;
+}
+
+.usdc-refresh-btn {
+  background: #f4f4f5;
+  color: #18181b;
+  border: 1.5px solid #18181b;
+  border-radius: 4px;
+  padding: 0.14rem 0.45rem;
+  font-size: 0.72rem;
+  font-weight: 900;
+  cursor: pointer;
+}
+
+.usdc-refresh-btn:hover:not(:disabled) {
+  background: var(--gold);
 }
 
 .wallet-line {
-  margin-top: 0.2rem;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.4rem;
   color: #3f3f46;
 }
 
-.pay-chain-row {
+.usdc-bal-pill {
+  background: #eff6ff;
+  color: #1d4ed8;
+  border: 1.5px solid #18181b;
+  border-radius: 4px;
+  padding: 0.06rem 0.4rem;
+  font-size: 0.74rem;
+  font-weight: 900;
+}
+
+.usdc-status-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  flex-wrap: wrap;
   margin-top: 0.35rem;
+  padding-top: 0.45rem;
+  border-top: 1.5px dashed #d4d4d8;
+}
+
+.usdc-status-tag {
+  font-size: 0.74rem;
+  font-weight: 900;
+  padding: 0.14rem 0.45rem;
+  border-radius: 4px;
+  border: 1.5px solid #18181b;
+}
+
+.usdc-status-tag.ready {
+  background: #dcfce7;
+  color: #14532d;
+}
+
+.usdc-status-tag.low {
+  background: #fef3c7;
+  color: #92400e;
+}
+
+.usdc-fund-btn {
+  background: #7c3aed;
+  color: #ffffff;
+  border: 1.5px solid #18181b;
+  border-radius: 4px;
+  padding: 0.2rem 0.55rem;
+  font-size: 0.74rem;
+  font-weight: 900;
+  cursor: pointer;
+  box-shadow: 2px 2px 0 #18181b;
+}
+
+.usdc-fund-btn:hover {
+  background: #6d28d9;
+}
+
+.pay-chain-row {
+  margin-top: 0.25rem;
 }
 
 .checkout-form input,

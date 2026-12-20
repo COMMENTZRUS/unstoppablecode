@@ -9,12 +9,130 @@ const SPL_TOKEN_PROGRAM_ID = "TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA";
 const SPL_ATA_PROGRAM_ID = "ATokenGPvbdGVxr1b2hvZbsiqW5xWH25efTNsLJA8knL";
 const SOLANA_SYSTEM_PROGRAM_ID = "11111111111111111111111111111111";
 
+const BASE_RPC_URLS = ["https://mainnet.base.org", "https://base-rpc.publicnode.com"];
+const ETHEREUM_RPC_URLS = [
+  "https://ethereum-rpc.publicnode.com",
+  "https://cloudflare-eth.com",
+];
+const SOLANA_RPC_URLS = [SOLANA_RPC_URL, "https://solana-rpc.publicnode.com"];
+
 export type EvmChainChoice = "base" | "ethereum";
+
+const BASE58_ALPHABET = "123456789ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz";
+
+export function encodeBase58(bytes: Uint8Array): string {
+  if (!bytes || bytes.length === 0) return "";
+  const digits = [0];
+  for (let i = 0; i < bytes.length; i++) {
+    let carry = bytes[i];
+    for (let j = 0; j < digits.length; j++) {
+      carry += digits[j] << 8;
+      digits[j] = carry % 58;
+      carry = (carry / 58) | 0;
+    }
+    while (carry > 0) {
+      digits.push(carry % 58);
+      carry = (carry / 58) | 0;
+    }
+  }
+  let result = "";
+  for (let i = 0; i < bytes.length && bytes[i] === 0; i++) {
+    result += BASE58_ALPHABET[0];
+  }
+  for (let i = digits.length - 1; i >= 0; i--) {
+    result += BASE58_ALPHABET[digits[i]];
+  }
+  return result;
+}
 
 export function encodeErc20Transfer(toAddress: string, amountMicro: bigint): string {
   const addrHex = toAddress.toLowerCase().replace(/^0x/, "").padStart(64, "0");
   const amtHex = amountMicro.toString(16).padStart(64, "0");
   return `0xa9059cbb${addrHex}${amtHex}`;
+}
+
+export async function fetchEvmUsdcBalance(
+  address: string,
+  chain: EvmChainChoice,
+): Promise<number | null> {
+  const contract = chain === "base" ? BASE_USDC_CONTRACT : ETHEREUM_USDC_CONTRACT;
+  const rpcs = chain === "base" ? BASE_RPC_URLS : ETHEREUM_RPC_URLS;
+  const paddedAddr = address.toLowerCase().replace(/^0x/, "").padStart(64, "0");
+  const data = `0x70a08231${paddedAddr}`; // balanceOf(address)
+
+  for (const rpcUrl of rpcs) {
+    try {
+      const res = await fetch(rpcUrl, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          jsonrpc: "2.0",
+          id: 1,
+          method: "eth_call",
+          params: [{ to: contract, data }, "latest"],
+        }),
+      });
+      if (!res.ok) continue;
+      const json = (await res.json()) as { result?: string };
+      if (typeof json.result === "string" && json.result.startsWith("0x")) {
+        const raw = BigInt(json.result === "0x" ? "0x0" : json.result);
+        return Number(raw) / 1_000_000;
+      }
+    } catch {
+      // try fallback RPC
+    }
+  }
+  return null;
+}
+
+export async function fetchSolanaUsdcBalance(address: string): Promise<number | null> {
+  for (const rpcUrl of SOLANA_RPC_URLS) {
+    try {
+      const res = await fetch(rpcUrl, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          jsonrpc: "2.0",
+          id: 1,
+          method: "getTokenAccountsByOwner",
+          params: [
+            address,
+            { mint: SOLANA_USDC_MINT },
+            { encoding: "jsonParsed", commitment: "confirmed" },
+          ],
+        }),
+      });
+      if (!res.ok) continue;
+      const json = (await res.json()) as {
+        result?: {
+          value?: Array<{
+            account?: {
+              data?: {
+                parsed?: {
+                  info?: {
+                    tokenAmount?: { uiAmount?: number; uiAmountString?: string };
+                  };
+                };
+              };
+            };
+          }>;
+        };
+      };
+      const accounts = json?.result?.value;
+      if (!Array.isArray(accounts)) continue;
+      let total = 0;
+      for (const acct of accounts) {
+        const ui = acct?.account?.data?.parsed?.info?.tokenAmount?.uiAmount;
+        if (typeof ui === "number" && Number.isFinite(ui)) {
+          total += ui;
+        }
+      }
+      return total;
+    } catch {
+      // try fallback RPC
+    }
+  }
+  return null;
 }
 
 export async function payEvmUsdc(params: {

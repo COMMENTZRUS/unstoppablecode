@@ -3,6 +3,28 @@ export const PRIVY_APP_ID = "cmxu9w6nn00m10hl6a009w9zh";
 export const ORDER_NOTIFICATION_EMAIL = "llccmnt@gmail.com";
 
 /**
+ * Serverless Printful API bridge (Printful API token is stored securely in Vercel env secrets).
+ */
+export const PRINTFUL_API_BASE = "https://unstoppablecode-printful-api.vercel.app";
+
+export const SHIPPING_COUNTRIES: Array<{ code: string; name: string }> = [
+  { code: "US", name: "United States" },
+  { code: "CA", name: "Canada" },
+  { code: "GB", name: "United Kingdom" },
+  { code: "AU", name: "Australia" },
+  { code: "DE", name: "Germany" },
+  { code: "FR", name: "France" },
+  { code: "NL", name: "Netherlands" },
+  { code: "ES", name: "Spain" },
+  { code: "IT", name: "Italy" },
+  { code: "JP", name: "Japan" },
+  { code: "SG", name: "Singapore" },
+  { code: "CH", name: "Switzerland" },
+  { code: "SE", name: "Sweden" },
+  { code: "MX", name: "Mexico" },
+];
+
+/**
  * Paste your Privy Server Wallet public address(es) below from:
  * Privy Dashboard -> App (cmxu9w6nn00m10hl6a009w9zh) -> Wallets -> Server Wallets
  *

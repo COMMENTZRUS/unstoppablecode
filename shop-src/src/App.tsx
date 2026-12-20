@@ -6,9 +6,11 @@ import {
 } from "@privy-io/react-auth/solana";
 import {
   ORDER_NOTIFICATION_EMAIL,
+  PRINTFUL_API_BASE,
   PRIVY_SERVER_WALLET_EVM,
   PRIVY_SERVER_WALLET_SOLANA,
   PRODUCTS,
+  SHIPPING_COUNTRIES,
   getProductById,
   getRecommendedProducts,
   type Product,
@@ -153,7 +155,7 @@ export default function App() {
     city: "",
     state: "",
     postalCode: "",
-    country: "United States",
+    country: "US",
     notes: "",
   });
 
@@ -161,6 +163,8 @@ export default function App() {
   const [statusError, setStatusError] = useState<string | null>(null);
   const [orderSuccess, setOrderSuccess] = useState<{
     orderId: string;
+    printfulOrderId?: number;
+    printfulStatus?: string;
     totalUsd: number;
     txHash?: string;
     mode: "onchain" | "reserved";
@@ -414,6 +418,10 @@ export default function App() {
       return;
     }
 
+    const countryCode = shipping.country.trim().toUpperCase();
+    const stateCode = shipping.state.trim().toUpperCase();
+    const needsState = countryCode === "US" || countryCode === "CA" || countryCode === "AU";
+
     if (
       !shipping.fullName.trim() ||
       !shipping.email.trim() ||
@@ -422,6 +430,11 @@ export default function App() {
       !shipping.postalCode.trim()
     ) {
       setStatusError("Please fill in your name, email, and shipping address.");
+      return;
+    }
+
+    if (needsState && stateCode.length !== 2) {
+      setStatusError("Please enter a 2-letter State/Province code (e.g., CA, NY, TX).");
       return;
     }
 
@@ -464,7 +477,43 @@ export default function App() {
         mode = "onchain";
       }
 
-      // Forward order details to llccmnt@gmail.com
+      // Submit order directly to Printful via the secure Vercel API bridge
+      const pfRes = await fetch(`${PRINTFUL_API_BASE}/api/order`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          orderId,
+          txHash: txHash || undefined,
+          recipient: {
+            fullName: shipping.fullName.trim(),
+            email: shipping.email.trim(),
+            address1: shipping.address1.trim(),
+            address2: shipping.address2.trim(),
+            city: shipping.city.trim(),
+            stateCode,
+            countryCode,
+            postalCode: shipping.postalCode.trim(),
+          },
+          items: cart.map((i) => ({
+            productId: i.product.id,
+            option: i.option,
+            qty: i.qty,
+          })),
+        }),
+      });
+
+      const pfData = (await pfRes.json().catch(() => ({}))) as {
+        ok?: boolean;
+        printfulOrderId?: number;
+        status?: string;
+        error?: string;
+      };
+
+      if (!pfRes.ok || !pfData.ok) {
+        throw new Error(pfData.error || `Printful order submission failed (HTTP ${pfRes.status}).`);
+      }
+
+      // Also forward order details + Printful ID to llccmnt@gmail.com
       const itemsSummary = cart
         .map(
           (i) =>
@@ -476,47 +525,56 @@ export default function App() {
         shipping.fullName,
         shipping.address1,
         shipping.address2,
-        `${shipping.city}, ${shipping.state} ${shipping.postalCode}`,
-        shipping.country,
+        `${shipping.city}, ${stateCode} ${shipping.postalCode}`,
+        countryCode,
       ]
         .filter(Boolean)
         .join("\n");
 
-      const res = await fetch(`https://formsubmit.co/ajax/${ORDER_NOTIFICATION_EMAIL}`, {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-          Accept: "application/json",
-        },
-        body: JSON.stringify({
-          order_id: orderId,
-          payment_status:
-            mode === "onchain"
-              ? `PAID ON-CHAIN (${payMethod.toUpperCase()} USDC)`
-              : "PRIVY VERIFIED ORDER (Awaiting Server Wallet Settlement)",
-          total_usd: `$${subtotalUsd} USDC`,
-          items: itemsSummary,
-          buyer_name: shipping.fullName,
-          buyer_email: shipping.email,
-          privy_user_id: user?.id || "",
-          buyer_solana_wallet: primarySolWallet?.address || "none",
-          buyer_evm_wallet: primaryEvmWallet?.address || "none",
-          transaction_hash: txHash || "pending-treasury-address",
-          shipping_address: shippingBlock,
-          notes: shipping.notes || "none",
-          _subject: `[Unstoppable Code Shop] Order ${orderId} — $${subtotalUsd} (${shipping.fullName})`,
-          _replyto: shipping.email,
-          _template: "table",
-          _captcha: "false",
-        }),
-      });
-
-      if (!res.ok) {
-        throw new Error(`Order dispatch failed (HTTP ${res.status}).`);
+      try {
+        await fetch(`https://formsubmit.co/ajax/${ORDER_NOTIFICATION_EMAIL}`, {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            Accept: "application/json",
+          },
+          body: JSON.stringify({
+            order_id: orderId,
+            printful_order_id: pfData.printfulOrderId ? `#${pfData.printfulOrderId}` : "pending",
+            printful_status: pfData.status || "draft",
+            payment_status:
+              mode === "onchain"
+                ? `PAID ON-CHAIN (${payMethod.toUpperCase()} USDC)`
+                : "PRIVY VERIFIED ORDER (Printful Draft Created)",
+            total_usd: `$${subtotalUsd} USDC`,
+            items: itemsSummary,
+            buyer_name: shipping.fullName,
+            buyer_email: shipping.email,
+            privy_user_id: user?.id || "",
+            buyer_solana_wallet: primarySolWallet?.address || "none",
+            buyer_evm_wallet: primaryEvmWallet?.address || "none",
+            transaction_hash: txHash || "pending-treasury-address",
+            shipping_address: shippingBlock,
+            notes: shipping.notes || "none",
+            _subject: `[Unstoppable Code Shop] Printful #${pfData.printfulOrderId || orderId} — $${subtotalUsd} (${shipping.fullName})`,
+            _replyto: shipping.email,
+            _template: "table",
+            _captcha: "false",
+          }),
+        });
+      } catch {
+        // Printful order already succeeded; do not fail checkout on email backup error
       }
 
       const purchasedItems = cart.map((i) => toGaItem(i.product, i.option, i.qty));
-      setOrderSuccess({ orderId, totalUsd: subtotalUsd, txHash: txHash || undefined, mode });
+      setOrderSuccess({
+        orderId,
+        printfulOrderId: pfData.printfulOrderId,
+        printfulStatus: pfData.status,
+        totalUsd: subtotalUsd,
+        txHash: txHash || undefined,
+        mode,
+      });
       setCart([]);
       // Standard GA4 e-commerce purchase event
       trackShopEvent("purchase", {
@@ -524,10 +582,12 @@ export default function App() {
         value: subtotalUsd,
         currency: "USD",
         payment_type: mode === "onchain" ? `${payMethod}_usdc` : "privy_verified",
+        printful_order_id: pfData.printfulOrderId,
         items: purchasedItems,
       });
       trackShopEvent("shop_checkout_complete", {
         order_id: orderId,
+        printful_order_id: pfData.printfulOrderId,
         value: subtotalUsd,
         currency: "USD",
         mode,
@@ -1151,8 +1211,14 @@ export default function App() {
                   <div className="success-icon">🎉</div>
                   <h3>Order Confirmed!</h3>
                   <p>
-                    Order <strong>{orderSuccess.orderId}</strong> (${orderSuccess.totalUsd} USDC) has been submitted and sent to our fulfillment team!
+                    Order <strong>{orderSuccess.orderId}</strong> (${orderSuccess.totalUsd} USDC) has been sent to Printful fulfillment!
                   </p>
+                  {orderSuccess.printfulOrderId && (
+                    <div className="tx-box">
+                      <span>Printful Fulfillment:</span> <code>#{orderSuccess.printfulOrderId}</code>{" "}
+                      ({orderSuccess.printfulStatus || "draft"})
+                    </div>
+                  )}
                   {orderSuccess.txHash && (
                     <div className="tx-box">
                       <span>Transaction:</span> <code>{shortAddr(orderSuccess.txHash)}</code>
@@ -1324,9 +1390,21 @@ export default function App() {
                       />
                       <input
                         type="text"
-                        placeholder="State / Province"
+                        placeholder={
+                          shipping.country === "US" || shipping.country === "CA" || shipping.country === "AU"
+                            ? "State Code * (e.g. CA)"
+                            : "State / Region"
+                        }
+                        maxLength={shipping.country === "US" ? 2 : 12}
                         value={shipping.state}
-                        onChange={(e) => setShipping({ ...shipping, state: e.target.value })}
+                        onChange={(e) =>
+                          setShipping({ ...shipping, state: e.target.value.toUpperCase() })
+                        }
+                        required={
+                          shipping.country === "US" ||
+                          shipping.country === "CA" ||
+                          shipping.country === "AU"
+                        }
                       />
                     </div>
                     <div className="form-2col">
@@ -1337,13 +1415,18 @@ export default function App() {
                         onChange={(e) => setShipping({ ...shipping, postalCode: e.target.value })}
                         required
                       />
-                      <input
-                        type="text"
-                        placeholder="Country *"
+                      <select
+                        aria-label="Shipping Country"
                         value={shipping.country}
                         onChange={(e) => setShipping({ ...shipping, country: e.target.value })}
                         required
-                      />
+                      >
+                        {SHIPPING_COUNTRIES.map((c) => (
+                          <option key={c.code} value={c.code}>
+                            {c.name}
+                          </option>
+                        ))}
+                      </select>
                     </div>
                     <textarea
                       rows={2}

@@ -4,6 +4,8 @@ import {
   PRINTFUL_API_BASE,
   PRODUCTS,
   SHIPPING_COUNTRIES,
+  SHIPPING_INTL_USD,
+  SHIPPING_US_USD,
   TREASURY_WALLET_EVM,
   TREASURY_WALLET_SOLANA,
   getProductById,
@@ -319,6 +321,9 @@ export default function App() {
     () => cart.reduce((acc, item) => acc + item.product.priceUsd * item.qty, 0),
     [cart],
   );
+  const isUsShipping = shipping.country.trim().toUpperCase() === "US";
+  const shippingUsd = cart.length > 0 ? (isUsShipping ? SHIPPING_US_USD : SHIPPING_INTL_USD) : 0;
+  const grandTotalUsd = subtotalUsd + shippingUsd;
 
   const hasSolanaTreasury = Boolean(TREASURY_WALLET_SOLANA.trim());
   const hasEvmTreasury = Boolean(TREASURY_WALLET_EVM.trim());
@@ -372,7 +377,7 @@ export default function App() {
         : usdcBalances.ethereum;
 
   const hasEnoughUsdc =
-    typeof activeUsdcBalance === "number" && activeUsdcBalance >= subtotalUsd;
+    typeof activeUsdcBalance === "number" && activeUsdcBalance >= grandTotalUsd;
 
   const openCartDrawer = (source: "nav" | "add" | "buy_now" = "nav") => {
     setCartOpen(true);
@@ -569,14 +574,14 @@ export default function App() {
           txHash = await paySolanaUsdc({
             fromAddress: activeSolAddr,
             recipient: TREASURY_WALLET_SOLANA.trim(),
-            amountUsd: subtotalUsd,
+            amountUsd: grandTotalUsd,
           });
           mode = "wallet_usdc";
         } else if ((walletChain === "base" || walletChain === "ethereum") && hasEvmTreasury) {
           txHash = await payEvmUsdc({
             fromAddress: activeEvmAddr,
             recipient: TREASURY_WALLET_EVM.trim(),
-            amountUsd: subtotalUsd,
+            amountUsd: grandTotalUsd,
             chain: walletChain as EvmChainChoice,
           });
           mode = "wallet_usdc";
@@ -646,7 +651,9 @@ export default function App() {
             printful_order_id: pfData.printfulOrderId ? `#${pfData.printfulOrderId}` : "pending",
             printful_status: pfData.status || "draft",
             payment_status: paymentLabel,
-            total_usd: `$${subtotalUsd}`,
+            subtotal_usd: `$${subtotalUsd}`,
+            shipping_usd: `$${shippingUsd} (${isUsShipping ? "US" : "International"})`,
+            total_usd: `$${grandTotalUsd}`,
             items: itemsSummary,
             buyer_name: shipping.fullName,
             buyer_email: shipping.email,
@@ -655,7 +662,7 @@ export default function App() {
             transaction_hash: txHash || "none",
             shipping_address: shippingBlock,
             notes: shipping.notes || "none",
-            _subject: `[Unstoppable Code Shop] Printful #${pfData.printfulOrderId || orderId} — $${subtotalUsd} (${shipping.fullName})`,
+            _subject: `[Unstoppable Code Shop] Printful #${pfData.printfulOrderId || orderId} — $${grandTotalUsd} (${shipping.fullName})`,
             _replyto: shipping.email,
             _template: "table",
             _captcha: "false",
@@ -670,14 +677,15 @@ export default function App() {
         orderId,
         printfulOrderId: pfData.printfulOrderId,
         printfulStatus: pfData.status,
-        totalUsd: subtotalUsd,
+        totalUsd: grandTotalUsd,
         txHash: txHash || undefined,
         mode,
       });
       setCart([]);
       trackShopEvent("purchase", {
         transaction_id: orderId,
-        value: subtotalUsd,
+        value: grandTotalUsd,
+        shipping: shippingUsd,
         currency: "USD",
         payment_type: mode,
         printful_order_id: pfData.printfulOrderId,
@@ -686,7 +694,8 @@ export default function App() {
       trackShopEvent("shop_checkout_complete", {
         order_id: orderId,
         printful_order_id: pfData.printfulOrderId,
-        value: subtotalUsd,
+        value: grandTotalUsd,
+        shipping: shippingUsd,
         currency: "USD",
         mode,
       });
@@ -1374,9 +1383,41 @@ export default function App() {
                     ))}
                   </div>
 
-                  <div className="cart-subtotal-row">
-                    <span>Total (Free Worldwide Shipping)</span>
-                    <strong>${subtotalUsd}</strong>
+                  {/* Shipping Region Selector ($10 US / $16 International) & Total Breakdown */}
+                  <div className="cart-summary-card">
+                    <div className="shipping-tier-row">
+                      <button
+                        type="button"
+                        className={`ship-tier-btn ${isUsShipping ? "active" : ""}`}
+                        onClick={() => setShipping((prev) => ({ ...prev, country: "US" }))}
+                      >
+                        🇺🇸 US Shipping — ${SHIPPING_US_USD}
+                      </button>
+                      <button
+                        type="button"
+                        className={`ship-tier-btn ${!isUsShipping ? "active" : ""}`}
+                        onClick={() =>
+                          setShipping((prev) => ({
+                            ...prev,
+                            country: prev.country === "US" ? "CA" : prev.country,
+                          }))
+                        }
+                      >
+                        🌍 International — ${SHIPPING_INTL_USD}
+                      </button>
+                    </div>
+                    <div className="summary-line">
+                      <span>Subtotal</span>
+                      <span>${subtotalUsd}</span>
+                    </div>
+                    <div className="summary-line">
+                      <span>{isUsShipping ? "US Flat-Rate Shipping" : "International Shipping"}</span>
+                      <span>${shippingUsd}</span>
+                    </div>
+                    <div className="summary-line summary-total">
+                      <span>Total</span>
+                      <strong>${grandTotalUsd}</strong>
+                    </div>
                   </div>
 
                   {/* Step 1: Payment Method (Guest Card OR Direct Wallet — Zero Login) */}
@@ -1473,7 +1514,7 @@ export default function App() {
                                   ? "Checking USDC balance…"
                                   : hasEnoughUsdc
                                     ? `✓ ${activeUsdcBalance.toFixed(2)} USDC Ready`
-                                    : `Balance: ${activeUsdcBalance.toFixed(2)} USDC (need $${subtotalUsd})`}
+                                    : `Balance: ${activeUsdcBalance.toFixed(2)} USDC (need $${grandTotalUsd})`}
                               </span>
                             </div>
                           </>
@@ -1595,10 +1636,10 @@ export default function App() {
                         {submitting
                           ? "Processing Order..."
                           : checkoutTab === "card"
-                            ? `Pay $${subtotalUsd} with Card / Apple Pay`
+                            ? `Pay $${grandTotalUsd} with Card / Apple Pay`
                             : activeWalletConnected
-                              ? `Pay $${subtotalUsd} USDC (${walletChain.toUpperCase()})`
-                              : `Connect Wallet & Pay $${subtotalUsd} USDC`}
+                              ? `Pay $${grandTotalUsd} USDC (${walletChain.toUpperCase()})`
+                              : `Connect Wallet & Pay $${grandTotalUsd} USDC`}
                       </span>
                     </button>
                   </form>

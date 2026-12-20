@@ -6,6 +6,8 @@ export const ORDER_NOTIFICATION_EMAIL = "llccmnt@gmail.com";
  * Serverless Printful API bridge (Printful API token is stored securely in Vercel env secrets).
  */
 export const PRINTFUL_API_BASE = "https://unstoppablecode-printful-api.vercel.app";
+export const SHIPPING_US_USD = 10;
+export const SHIPPING_INTL_USD = 16;
 
 export const SHIPPING_COUNTRIES: Array<{ code: string; name: string }> = [
   { code: "US", name: "United States" },

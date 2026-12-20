@@ -1,23 +1,18 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { useFundWallet, usePrivy, useWallets } from "@privy-io/react-auth";
-import {
-  useFundWallet as useSolanaFundWallet,
-  useSignAndSendTransaction as useSolanaSignAndSend,
-  useWallets as useSolanaWallets,
-} from "@privy-io/react-auth/solana";
 import {
   ORDER_NOTIFICATION_EMAIL,
   PRINTFUL_API_BASE,
-  PRIVY_SERVER_WALLET_EVM,
-  PRIVY_SERVER_WALLET_SOLANA,
   PRODUCTS,
   SHIPPING_COUNTRIES,
+  TREASURY_WALLET_EVM,
+  TREASURY_WALLET_SOLANA,
   getProductById,
   getRecommendedProducts,
   type Product,
 } from "./config";
 import {
-  encodeBase58,
+  connectEvmWallet,
+  connectSolanaWallet,
   fetchEvmUsdcBalance,
   fetchSolanaUsdcBalance,
   payEvmUsdc,
@@ -50,12 +45,13 @@ interface ShippingInfo {
   notes: string;
 }
 
-type PayMethod = "solana" | "base" | "ethereum";
+type CheckoutTab = "card" | "wallet";
+type WalletChain = "solana" | "base" | "ethereum";
 type DetailTab = "description" | "specs" | "shipping";
 
 const CART_STORAGE_KEY = "uc_shop_cart_v1";
 
-function shortAddr(addr: string | undefined): string {
+function shortAddr(addr: string | undefined | null): string {
   if (!addr) return "";
   return addr.length > 12 ? `${addr.slice(0, 6)}…${addr.slice(-4)}` : addr;
 }
@@ -137,20 +133,6 @@ function trackVirtualPageView(title: string) {
 }
 
 export default function App() {
-  const { ready, authenticated, user, login, logout } = usePrivy();
-  const { wallets: evmWallets } = useWallets();
-  const { wallets: solanaWallets } = useSolanaWallets();
-  const { signAndSendTransaction } = useSolanaSignAndSend();
-  const { fundWallet: fundEvmWallet } = useFundWallet();
-  const { fundWallet: fundSolanaWallet } = useSolanaFundWallet();
-
-  const [usdcBalances, setUsdcBalances] = useState<{
-    solana: number | null;
-    base: number | null;
-    ethereum: number | null;
-  }>({ solana: null, base: null, ethereum: null });
-  const [loadingBalances, setLoadingBalances] = useState(false);
-
   const [activeProductId, setActiveProductId] = useState<string | null>(() => readProductIdFromUrl());
   const [pdpQty, setPdpQty] = useState<number>(1);
   const [activeTab, setActiveTab] = useState<DetailTab>("description");
@@ -163,7 +145,20 @@ export default function App() {
   const [cartOpen, setCartOpen] = useState(false);
   const [zoomProduct, setZoomProduct] = useState<Product | null>(null);
 
-  const [payMethod, setPayMethod] = useState<PayMethod>("solana");
+  // Guest checkout state (Credit Card OR Direct Wallet — zero login required!)
+  const [checkoutTab, setCheckoutTab] = useState<CheckoutTab>("card");
+  const [walletChain, setWalletChain] = useState<WalletChain>("solana");
+  const [solanaWallet, setSolanaWallet] = useState<{ address: string; walletName: string } | null>(
+    null,
+  );
+  const [evmWallet, setEvmWallet] = useState<{ address: string; walletName: string } | null>(null);
+  const [usdcBalances, setUsdcBalances] = useState<{
+    solana: number | null;
+    base: number | null;
+    ethereum: number | null;
+  }>({ solana: null, base: null, ethereum: null });
+  const [loadingBalances, setLoadingBalances] = useState(false);
+
   const [shipping, setShipping] = useState<ShippingInfo>({
     fullName: "",
     email: "",
@@ -184,7 +179,7 @@ export default function App() {
     printfulStatus?: string;
     totalUsd: number;
     txHash?: string;
-    mode: "onchain" | "reserved";
+    mode: "card_stripe" | "card_order" | "wallet_usdc" | "wallet_reserved";
   } | null>(null);
 
   const activeProduct = useMemo(() => getProductById(activeProductId), [activeProductId]);
@@ -192,6 +187,32 @@ export default function App() {
     () => (activeProduct ? getRecommendedProducts(activeProduct) : []),
     [activeProduct],
   );
+
+  // Detect return from hosted Stripe Checkout (?order_success=1&order_id=...)
+  useEffect(() => {
+    try {
+      const params = new URLSearchParams(window.location.search);
+      if (params.get("order_success") === "1") {
+        const oid = params.get("order_id") || `UC-${Date.now().toString(36).toUpperCase()}`;
+        const totalParam = Number(params.get("total") || "69");
+        setOrderSuccess({
+          orderId: oid,
+          totalUsd: Number.isFinite(totalParam) && totalParam > 0 ? totalParam : 69,
+          mode: "card_stripe",
+        });
+        setCart([]);
+        setCartOpen(true);
+        const cleanUrl = new URL(window.location.href);
+        cleanUrl.searchParams.delete("order_success");
+        cleanUrl.searchParams.delete("order_id");
+        cleanUrl.searchParams.delete("total");
+        cleanUrl.searchParams.delete("session_id");
+        window.history.replaceState({}, "", cleanUrl.toString());
+      }
+    } catch {
+      // ignore URL errors
+    }
+  }, []);
 
   // Persist cart across page navigation & reloads
   useEffect(() => {
@@ -258,8 +279,10 @@ export default function App() {
       if (productId) {
         const target = getProductById(productId);
         if (target) {
-          const listId = source === "recommended" ? "recommended_products" : "unstoppable_code_merch";
-          const listName = source === "recommended" ? "You May Also Like" : "Unstoppable Code Shop";
+          const listId =
+            source === "recommended" ? "recommended_products" : "unstoppable_code_merch";
+          const listName =
+            source === "recommended" ? "You May Also Like" : "Unstoppable Code Shop";
           trackShopEvent("select_item", {
             item_list_id: listId,
             item_list_name: listName,
@@ -291,113 +314,65 @@ export default function App() {
     [activeProductId, selectedOptions],
   );
 
-  // Auto-fill email from Privy user when logged in
-  useEffect(() => {
-    const privyEmail = user?.email?.address;
-    if (privyEmail && !shipping.email) {
-      setShipping((prev) => ({ ...prev, email: privyEmail }));
-    }
-  }, [user?.email?.address, shipping.email]);
-
   const totalItems = useMemo(() => cart.reduce((acc, item) => acc + item.qty, 0), [cart]);
   const subtotalUsd = useMemo(
     () => cart.reduce((acc, item) => acc + item.product.priceUsd * item.qty, 0),
     [cart],
   );
 
-  const primarySolWallet = solanaWallets[0];
-  const primaryEvmWallet = evmWallets[0];
+  const hasSolanaTreasury = Boolean(TREASURY_WALLET_SOLANA.trim());
+  const hasEvmTreasury = Boolean(TREASURY_WALLET_EVM.trim());
 
-  const hasSolanaTreasury = Boolean(PRIVY_SERVER_WALLET_SOLANA.trim());
-  const hasEvmTreasury = Boolean(PRIVY_SERVER_WALLET_EVM.trim());
-  const hasAnyTreasury = hasSolanaTreasury || hasEvmTreasury;
+  const refreshUsdcBalances = useCallback(
+    async (solAddr?: string | null, evmAddr?: string | null) => {
+      const sAddr = solAddr !== undefined ? solAddr : solanaWallet?.address;
+      const eAddr = evmAddr !== undefined ? evmAddr : evmWallet?.address;
+      if (!sAddr && !eAddr) return;
+      setLoadingBalances(true);
+      try {
+        const [solBal, baseBal, ethBal] = await Promise.all([
+          sAddr ? fetchSolanaUsdcBalance(sAddr) : Promise.resolve(null),
+          eAddr ? fetchEvmUsdcBalance(eAddr, "base") : Promise.resolve(null),
+          eAddr ? fetchEvmUsdcBalance(eAddr, "ethereum") : Promise.resolve(null),
+        ]);
+        setUsdcBalances({ solana: solBal, base: baseBal, ethereum: ethBal });
+      } finally {
+        setLoadingBalances(false);
+      }
+    },
+    [solanaWallet?.address, evmWallet?.address],
+  );
 
-  const refreshUsdcBalances = useCallback(async () => {
-    if (!authenticated) {
-      setUsdcBalances({ solana: null, base: null, ethereum: null });
-      return;
-    }
-    setLoadingBalances(true);
+  const handleConnectWallet = async (chain: WalletChain) => {
+    setStatusError(null);
+    trackShopEvent("wallet_connect_click", { chain });
     try {
-      const [solBal, baseBal, ethBal] = await Promise.all([
-        primarySolWallet?.address
-          ? fetchSolanaUsdcBalance(primarySolWallet.address)
-          : Promise.resolve(null),
-        primaryEvmWallet?.address
-          ? fetchEvmUsdcBalance(primaryEvmWallet.address, "base")
-          : Promise.resolve(null),
-        primaryEvmWallet?.address
-          ? fetchEvmUsdcBalance(primaryEvmWallet.address, "ethereum")
-          : Promise.resolve(null),
-      ]);
-      setUsdcBalances({ solana: solBal, base: baseBal, ethereum: ethBal });
-    } finally {
-      setLoadingBalances(false);
+      if (chain === "solana") {
+        const connected = await connectSolanaWallet();
+        setSolanaWallet(connected);
+        void refreshUsdcBalances(connected.address, evmWallet?.address);
+      } else {
+        const connected = await connectEvmWallet();
+        setEvmWallet(connected);
+        void refreshUsdcBalances(solanaWallet?.address, connected.address);
+      }
+    } catch (err) {
+      setStatusError(err instanceof Error ? err.message : "Wallet connection cancelled.");
     }
-  }, [authenticated, primarySolWallet?.address, primaryEvmWallet?.address]);
+  };
 
-  useEffect(() => {
-    if (authenticated && cartOpen) {
-      void refreshUsdcBalances();
-    }
-  }, [authenticated, cartOpen, refreshUsdcBalances]);
+  const activeWalletConnected =
+    walletChain === "solana" ? Boolean(solanaWallet) : Boolean(evmWallet);
 
   const activeUsdcBalance =
-    payMethod === "solana"
+    walletChain === "solana"
       ? usdcBalances.solana
-      : payMethod === "base"
+      : walletChain === "base"
         ? usdcBalances.base
         : usdcBalances.ethereum;
 
   const hasEnoughUsdc =
     typeof activeUsdcBalance === "number" && activeUsdcBalance >= subtotalUsd;
-
-  const handleFundUsdc = async () => {
-    const amountStr = String(Math.max(1, subtotalUsd));
-    trackShopEvent("privy_fund_usdc_click", {
-      chain: payMethod,
-      amount: subtotalUsd,
-    });
-    try {
-      if (payMethod === "solana") {
-        if (!primarySolWallet?.address) {
-          setStatusError("Connect a Solana wallet in Privy first to fund Solana USDC.");
-          return;
-        }
-        await fundSolanaWallet({
-          address: primarySolWallet.address,
-          options: {
-            chain: "solana:mainnet",
-            asset: "USDC",
-            amount: amountStr,
-          },
-        });
-      } else {
-        if (!primaryEvmWallet?.address) {
-          setStatusError("Connect an EVM wallet in Privy first to fund Base/Ethereum USDC.");
-          return;
-        }
-        await fundEvmWallet({
-          address: primaryEvmWallet.address,
-          options: {
-            chain: { id: payMethod === "base" ? 8453 : 1 },
-            asset: "USDC",
-            amount: amountStr,
-          },
-        });
-      }
-      void refreshUsdcBalances();
-    } catch (err) {
-      const msg = err instanceof Error ? err.message : "Could not open Privy USDC funding flow.";
-      setStatusError(msg);
-    }
-  };
-
-  const userDisplay =
-    user?.email?.address ||
-    shortAddr(primarySolWallet?.address) ||
-    shortAddr(primaryEvmWallet?.address) ||
-    "Connected";
 
   const openCartDrawer = (source: "nav" | "add" | "buy_now" = "nav") => {
     setCartOpen(true);
@@ -409,11 +384,6 @@ export default function App() {
       });
       trackShopEvent("cart_open", { item_count: totalItems, value: subtotalUsd });
     }
-  };
-
-  const handlePrivyLogin = (source: "nav" | "drawer" | "buy_now" | "checkout") => {
-    trackShopEvent("privy_login_click", { source });
-    login();
   };
 
   const addToCart = (
@@ -439,14 +409,12 @@ export default function App() {
     }
     const gaItem = toGaItem(product, option, safeQty);
     const totalValue = product.priceUsd * safeQty;
-    // Standard GA4 e-commerce event
     trackShopEvent("add_to_cart", {
       currency: "USD",
       value: totalValue,
       source,
       items: [gaItem],
     });
-    // Backwards-compatible named event
     trackShopEvent("shop_add_to_cart", {
       item_id: product.id,
       item_name: product.name,
@@ -474,9 +442,6 @@ export default function App() {
       items: [toGaItem(product, option, safeQty)],
     });
     addToCart(product, safeQty, true, "buy_now");
-    if (!authenticated && ready) {
-      handlePrivyLogin("buy_now");
-    }
   };
 
   const updateQty = (key: string, delta: number) => {
@@ -508,13 +473,9 @@ export default function App() {
     trackShopEvent("begin_checkout", {
       currency: "USD",
       value: subtotalUsd,
+      payment_tab: checkoutTab,
       items: checkoutItems,
     });
-
-    if (!authenticated) {
-      handlePrivyLogin("checkout");
-      return;
-    }
 
     const countryCode = shipping.country.trim().toUpperCase();
     const stateCode = shipping.state.trim().toUpperCase();
@@ -539,40 +500,89 @@ export default function App() {
     setSubmitting(true);
     const orderId = `UC-${Date.now().toString(36).toUpperCase()}`;
     let txHash = "";
-    let mode: "onchain" | "reserved" = "reserved";
+    let mode: "card_stripe" | "card_order" | "wallet_usdc" | "wallet_reserved" =
+      checkoutTab === "card" ? "card_order" : "wallet_reserved";
+
+    const recipientPayload = {
+      fullName: shipping.fullName.trim(),
+      email: shipping.email.trim(),
+      address1: shipping.address1.trim(),
+      address2: shipping.address2.trim(),
+      city: shipping.city.trim(),
+      stateCode,
+      countryCode,
+      postalCode: shipping.postalCode.trim(),
+    };
+
+    const itemsPayload = cart.map((i) => ({
+      productId: i.product.id,
+      option: i.option,
+      qty: i.qty,
+    }));
 
     try {
-      // Execute on-chain USDC transfer to Privy Server Wallet if configured
-      if (payMethod === "solana" && hasSolanaTreasury) {
-        if (!primarySolWallet) {
-          throw new Error("No Solana wallet connected in Privy. Please link a Solana wallet.");
-        }
-        txHash = await paySolanaUsdc({
-          fromAddress: primarySolWallet.address,
-          recipient: PRIVY_SERVER_WALLET_SOLANA.trim(),
-          amountUsd: subtotalUsd,
-          signAndSend: async (serializedTx) => {
-            const res = await signAndSendTransaction({
-              transaction: serializedTx,
-              wallet: primarySolWallet,
-            });
-            return typeof res === "string"
-              ? res
-              : encodeBase58((res as { signature: Uint8Array }).signature);
-          },
+      if (checkoutTab === "card") {
+        // Attempt hosted Stripe guest checkout first if STRIPE_SECRET_KEY is configured on backend
+        const stripeRes = await fetch(`${PRINTFUL_API_BASE}/api/stripe-checkout`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            orderId,
+            recipient: recipientPayload,
+            items: itemsPayload,
+          }),
         });
-        mode = "onchain";
-      } else if ((payMethod === "base" || payMethod === "ethereum") && hasEvmTreasury) {
-        if (!primaryEvmWallet) {
-          throw new Error("No EVM wallet connected in Privy. Please link an Ethereum/Base wallet.");
+        const stripeData = (await stripeRes.json().catch(() => ({}))) as {
+          ok?: boolean;
+          configured?: boolean;
+          checkoutUrl?: string;
+          error?: string;
+        };
+
+        if (stripeData.configured && stripeData.checkoutUrl) {
+          window.location.href = stripeData.checkoutUrl;
+          return;
         }
-        txHash = await payEvmUsdc({
-          wallet: primaryEvmWallet,
-          recipient: PRIVY_SERVER_WALLET_EVM.trim(),
-          amountUsd: subtotalUsd,
-          chain: payMethod as EvmChainChoice,
-        });
-        mode = "onchain";
+        if (stripeData.configured && !stripeData.ok) {
+          throw new Error(stripeData.error || "Could not start Credit Card checkout.");
+        }
+        // If Stripe isn't configured yet, continue to Printful draft + email invoice cleanly
+        mode = "card_order";
+      } else {
+        // Wallet USDC guest checkout (no login!)
+        let activeSolAddr = solanaWallet?.address || "";
+        let activeEvmAddr = evmWallet?.address || "";
+
+        if (walletChain === "solana" && !activeSolAddr) {
+          const connected = await connectSolanaWallet();
+          setSolanaWallet(connected);
+          activeSolAddr = connected.address;
+          void refreshUsdcBalances(connected.address, activeEvmAddr || null);
+        } else if ((walletChain === "base" || walletChain === "ethereum") && !activeEvmAddr) {
+          const connected = await connectEvmWallet();
+          setEvmWallet(connected);
+          activeEvmAddr = connected.address;
+          void refreshUsdcBalances(activeSolAddr || null, connected.address);
+        }
+
+        if (walletChain === "solana" && hasSolanaTreasury) {
+          txHash = await paySolanaUsdc({
+            fromAddress: activeSolAddr,
+            recipient: TREASURY_WALLET_SOLANA.trim(),
+            amountUsd: subtotalUsd,
+          });
+          mode = "wallet_usdc";
+        } else if ((walletChain === "base" || walletChain === "ethereum") && hasEvmTreasury) {
+          txHash = await payEvmUsdc({
+            fromAddress: activeEvmAddr,
+            recipient: TREASURY_WALLET_EVM.trim(),
+            amountUsd: subtotalUsd,
+            chain: walletChain as EvmChainChoice,
+          });
+          mode = "wallet_usdc";
+        } else {
+          mode = "wallet_reserved";
+        }
       }
 
       // Submit order directly to Printful via the secure Vercel API bridge
@@ -582,22 +592,9 @@ export default function App() {
         body: JSON.stringify({
           orderId,
           txHash: txHash || undefined,
-          payMethod: txHash ? payMethod : undefined,
-          recipient: {
-            fullName: shipping.fullName.trim(),
-            email: shipping.email.trim(),
-            address1: shipping.address1.trim(),
-            address2: shipping.address2.trim(),
-            city: shipping.city.trim(),
-            stateCode,
-            countryCode,
-            postalCode: shipping.postalCode.trim(),
-          },
-          items: cart.map((i) => ({
-            productId: i.product.id,
-            option: i.option,
-            qty: i.qty,
-          })),
+          payMethod: txHash ? walletChain : undefined,
+          recipient: recipientPayload,
+          items: itemsPayload,
         }),
       });
 
@@ -612,7 +609,7 @@ export default function App() {
         throw new Error(pfData.error || `Printful order submission failed (HTTP ${pfRes.status}).`);
       }
 
-      // Also forward order details + Printful ID to llccmnt@gmail.com
+      // Send backup email notification to llccmnt@gmail.com
       const itemsSummary = cart
         .map(
           (i) =>
@@ -630,6 +627,13 @@ export default function App() {
         .filter(Boolean)
         .join("\n");
 
+      const paymentLabel =
+        mode === "wallet_usdc"
+          ? `PAID ON-CHAIN (${walletChain.toUpperCase()} USDC)`
+          : mode === "card_order"
+            ? "GUEST CARD ORDER (Printful Draft Created)"
+            : `GUEST WALLET ORDER (${walletChain.toUpperCase()} — Printful Draft Created)`;
+
       try {
         await fetch(`https://formsubmit.co/ajax/${ORDER_NOTIFICATION_EMAIL}`, {
           method: "POST",
@@ -641,18 +645,14 @@ export default function App() {
             order_id: orderId,
             printful_order_id: pfData.printfulOrderId ? `#${pfData.printfulOrderId}` : "pending",
             printful_status: pfData.status || "draft",
-            payment_status:
-              mode === "onchain"
-                ? `PAID ON-CHAIN (${payMethod.toUpperCase()} USDC)`
-                : "PRIVY VERIFIED ORDER (Printful Draft Created)",
-            total_usd: `$${subtotalUsd} USDC`,
+            payment_status: paymentLabel,
+            total_usd: `$${subtotalUsd}`,
             items: itemsSummary,
             buyer_name: shipping.fullName,
             buyer_email: shipping.email,
-            privy_user_id: user?.id || "",
-            buyer_solana_wallet: primarySolWallet?.address || "none",
-            buyer_evm_wallet: primaryEvmWallet?.address || "none",
-            transaction_hash: txHash || "pending-treasury-address",
+            buyer_solana_wallet: solanaWallet?.address || "none",
+            buyer_evm_wallet: evmWallet?.address || "none",
+            transaction_hash: txHash || "none",
             shipping_address: shippingBlock,
             notes: shipping.notes || "none",
             _subject: `[Unstoppable Code Shop] Printful #${pfData.printfulOrderId || orderId} — $${subtotalUsd} (${shipping.fullName})`,
@@ -662,7 +662,7 @@ export default function App() {
           }),
         });
       } catch {
-        // Printful order already succeeded; do not fail checkout on email backup error
+        // Printful order already succeeded
       }
 
       const purchasedItems = cart.map((i) => toGaItem(i.product, i.option, i.qty));
@@ -675,12 +675,11 @@ export default function App() {
         mode,
       });
       setCart([]);
-      // Standard GA4 e-commerce purchase event
       trackShopEvent("purchase", {
         transaction_id: orderId,
         value: subtotalUsd,
         currency: "USD",
-        payment_type: mode === "onchain" ? `${payMethod}_usdc` : "privy_verified",
+        payment_type: mode,
         printful_order_id: pfData.printfulOrderId,
         items: purchasedItems,
       });
@@ -703,7 +702,7 @@ export default function App() {
     <>
       <div className="starfield" aria-hidden="true" />
 
-      {/* Top Navigation */}
+      {/* Top Navigation — No Forced Login */}
       <nav className="shop-nav">
         <div className="shop-nav-inner">
           <div className="shop-nav-left">
@@ -725,24 +724,24 @@ export default function App() {
           </div>
 
           <div className="shop-nav-right">
-            {ready && authenticated ? (
+            {(solanaWallet || evmWallet) && (
               <div className="privy-user-pill">
                 <span className="privy-dot" aria-hidden="true" />
-                <span className="privy-user-label">{userDisplay}</span>
-                <button type="button" className="privy-logout-btn" onClick={() => logout()}>
-                  Sign Out
+                <span className="privy-user-label">
+                  {shortAddr(solanaWallet?.address || evmWallet?.address)}
+                </span>
+                <button
+                  type="button"
+                  className="privy-logout-btn"
+                  onClick={() => {
+                    setSolanaWallet(null);
+                    setEvmWallet(null);
+                    setUsdcBalances({ solana: null, base: null, ethereum: null });
+                  }}
+                >
+                  Disconnect
                 </button>
               </div>
-            ) : (
-              <button
-                type="button"
-                className="cp-btn cp-btn-sm cp-btn-purple"
-                disabled={!ready}
-                onClick={() => handlePrivyLogin("nav")}
-              >
-                <span className="cp-btn-badge" aria-hidden="true">⚡</span>
-                <span>Privy Login</span>
-              </button>
             )}
 
             <button
@@ -760,7 +759,6 @@ export default function App() {
       {activeProduct ? (
         /* ================= INNER E-COMMERCE PRODUCT PAGE (PDP) ================= */
         <main className="pdp-main">
-          {/* Breadcrumbs */}
           <div className="pdp-breadcrumb-bar">
             <nav className="pdp-breadcrumbs" aria-label="Breadcrumb">
               <a href="/">Home</a>
@@ -787,12 +785,10 @@ export default function App() {
             </button>
           </div>
 
-          {/* Primary 2-Column Product Hero Card */}
           <section
             className="pdp-hero-card"
             style={{ "--card-shadow": activeProduct.shadowColor } as React.CSSProperties}
           >
-            {/* Left: Gallery */}
             <div className="pdp-gallery-col">
               <button
                 type="button"
@@ -822,12 +818,11 @@ export default function App() {
 
               <div className="pdp-trust-strip">
                 <div className="trust-pill">🚀 Worldwide Shipping</div>
-                <div className="trust-pill">⚡ Privy Checkout</div>
-                <div className="trust-pill">✨ Limited Drop</div>
+                <div className="trust-pill">💳 Card or USDC</div>
+                <div className="trust-pill">✨ No Login Needed</div>
               </div>
             </div>
 
-            {/* Right: Buy Box */}
             <div className="pdp-buy-col">
               <div className="pdp-meta-row">
                 <span className="pdp-category-tag">{activeProduct.category}</span>
@@ -843,12 +838,11 @@ export default function App() {
               <div className="pdp-price-row">
                 <span className="pdp-price-badge">${activeProduct.priceUsd}</span>
                 <div className="pdp-price-notes">
-                  <strong>USDC / Privy Checkout</strong>
+                  <strong>Credit Card / Apple Pay or USDC</strong>
                   <span>{activeProduct.edition} • SKU: {activeProduct.sku}</span>
                 </div>
               </div>
 
-              {/* Option / Size Selector */}
               <div className="pdp-option-block">
                 <div className="pdp-option-header">
                   <span className="options-label">
@@ -920,7 +914,6 @@ export default function App() {
                 )}
               </div>
 
-              {/* Quantity Selector */}
               <div className="pdp-qty-block">
                 <span className="options-label">Quantity:</span>
                 <div className="pdp-qty-control">
@@ -944,7 +937,6 @@ export default function App() {
                 </div>
               </div>
 
-              {/* CTA Buttons */}
               <div className="pdp-cta-stack">
                 <button
                   type="button"
@@ -952,9 +944,7 @@ export default function App() {
                   onClick={() => addToCart(activeProduct, pdpQty, true, "pdp")}
                 >
                   <span className="cp-btn-badge" aria-hidden="true">+</span>
-                  <span>
-                    Add to Cart — ${activeProduct.priceUsd * pdpQty}
-                  </span>
+                  <span>Add to Cart — ${activeProduct.priceUsd * pdpQty}</span>
                 </button>
 
                 <button
@@ -963,11 +953,10 @@ export default function App() {
                   onClick={() => handleBuyNow(activeProduct, pdpQty)}
                 >
                   <span className="cp-btn-badge" aria-hidden="true">⚡</span>
-                  <span>Buy Now with Privy</span>
+                  <span>Buy Now (Guest)</span>
                 </button>
               </div>
 
-              {/* Key Highlights */}
               <div className="pdp-highlights-box">
                 <div className="pdp-highlights-title">Why You'll Love It</div>
                 <ul className="pdp-highlights-list">
@@ -982,7 +971,6 @@ export default function App() {
             </div>
           </section>
 
-          {/* Product Details Tabs Card (Description / Specs / Shipping) */}
           <section className="pdp-details-card">
             <div className="pdp-tabs" role="tablist">
               <button
@@ -992,7 +980,10 @@ export default function App() {
                 className={`pdp-tab-btn ${activeTab === "description" ? "active" : ""}`}
                 onClick={() => {
                   setActiveTab("description");
-                  trackShopEvent("product_tab_click", { tab: "description", item_id: activeProduct.id });
+                  trackShopEvent("product_tab_click", {
+                    tab: "description",
+                    item_id: activeProduct.id,
+                  });
                 }}
               >
                 📝 Description
@@ -1016,7 +1007,10 @@ export default function App() {
                 className={`pdp-tab-btn ${activeTab === "shipping" ? "active" : ""}`}
                 onClick={() => {
                   setActiveTab("shipping");
-                  trackShopEvent("product_tab_click", { tab: "shipping", item_id: activeProduct.id });
+                  trackShopEvent("product_tab_click", {
+                    tab: "shipping",
+                    item_id: activeProduct.id,
+                  });
                 }}
               >
                 📦 Shipping &amp; Support
@@ -1049,7 +1043,7 @@ export default function App() {
                     <strong>Fulfillment &amp; Delivery:</strong> {activeProduct.shippingNote}
                   </p>
                   <p>
-                    <strong>Privy Checkout:</strong> Sign in with email, Solana wallet, or EVM wallet via Privy to confirm your order in seconds. Order receipts &amp; tracking updates are sent directly to your checkout email.
+                    <strong>No-Login Guest Checkout:</strong> Pay directly with Credit Card / Apple Pay or connect your Solana/Base wallet to pay in USDC — no account creation required.
                   </p>
                   <p>
                     <strong>Questions or Exchanges?</strong> Email our studio fulfillment team anytime at{" "}
@@ -1060,7 +1054,6 @@ export default function App() {
             </div>
           </section>
 
-          {/* Recommended Products ("You May Also Like") */}
           <section className="pdp-recommended-section" aria-labelledby="recommended-heading">
             <div className="pdp-rec-header">
               <div>
@@ -1150,11 +1143,11 @@ export default function App() {
               <div className="shop-hero-badges">
                 <span className="order-badge badge-gold">🛍️ OFFICIAL MERCH DROP</span>
                 <span className="order-badge badge-green">ALL ITEMS $69</span>
-                <span className="order-badge badge-purple">PRIVY CHECKOUT</span>
+                <span className="order-badge badge-purple">CARD OR WALLET • NO LOGIN</span>
               </div>
               <h1 className="shop-title">Unstoppable Code Shop</h1>
               <p className="shop-subtitle">
-                Limited-run <strong>AI Hollywood</strong> &amp; <strong>Unstoppable Code</strong> gear. Every drop is <strong>$69</strong> (stickers come in a <strong>20-pack</strong>) — click any piece for full details or sign in with <strong>Privy</strong> to check out in seconds.
+                Limited-run <strong>AI Hollywood</strong> &amp; <strong>Unstoppable Code</strong> gear. Every drop is <strong>$69</strong> (stickers come in a <strong>20-pack</strong>) — guest checkout with <strong>Credit Card</strong> or <strong>USDC Wallet</strong>, no account required.
               </p>
             </div>
           </header>
@@ -1288,12 +1281,12 @@ export default function App() {
         </div>
       )}
 
-      {/* Slide-out Cart & Privy Checkout Drawer */}
+      {/* Slide-out Guest Cart & Checkout Drawer (No Login Required!) */}
       {cartOpen && (
         <div className="drawer-backdrop" onClick={() => setCartOpen(false)} role="dialog" aria-modal="true">
           <aside className="cart-drawer" onClick={(e) => e.stopPropagation()}>
             <div className="drawer-header">
-              <h2>🛒 Your Cart ({totalItems})</h2>
+              <h2>🛒 Guest Checkout ({totalItems})</h2>
               <button
                 type="button"
                 className="drawer-close"
@@ -1310,7 +1303,7 @@ export default function App() {
                   <div className="success-icon">🎉</div>
                   <h3>Order Confirmed!</h3>
                   <p>
-                    Order <strong>{orderSuccess.orderId}</strong> (${orderSuccess.totalUsd} USDC) has been sent to Printful fulfillment!
+                    Order <strong>{orderSuccess.orderId}</strong> (${orderSuccess.totalUsd}) has been sent to Printful fulfillment!
                   </p>
                   {orderSuccess.printfulOrderId && (
                     <div className="tx-box">
@@ -1324,7 +1317,7 @@ export default function App() {
                     </div>
                   )}
                   <p className="success-sub">
-                    We'll email tracking &amp; confirmation to <strong>{shipping.email || user?.email?.address}</strong>.
+                    We'll email tracking &amp; confirmation to <strong>{shipping.email || "your checkout email"}</strong>.
                   </p>
                   <button
                     type="button"
@@ -1382,121 +1375,124 @@ export default function App() {
                   </div>
 
                   <div className="cart-subtotal-row">
-                    <span>Subtotal</span>
-                    <strong>${subtotalUsd} USDC</strong>
+                    <span>Total (Free Worldwide Shipping)</span>
+                    <strong>${subtotalUsd}</strong>
                   </div>
 
-                  {/* Step 1: Privy Authentication */}
+                  {/* Step 1: Payment Method (Guest Card OR Direct Wallet — Zero Login) */}
                   <div className="checkout-box">
-                    <div className="checkout-step-title">1. Privy Checkout Account</div>
-                    {authenticated ? (
+                    <div className="checkout-step-title">1. Payment Method (No Login Required)</div>
+                    <div className="checkout-method-tabs">
+                      <button
+                        type="button"
+                        className={`method-tab-btn ${checkoutTab === "card" ? "active" : ""}`}
+                        onClick={() => {
+                          setCheckoutTab("card");
+                          setStatusError(null);
+                        }}
+                      >
+                        💳 Credit Card / Apple Pay
+                      </button>
+                      <button
+                        type="button"
+                        className={`method-tab-btn ${checkoutTab === "wallet" ? "active" : ""}`}
+                        onClick={() => {
+                          setCheckoutTab("wallet");
+                          setStatusError(null);
+                        }}
+                      >
+                        🪙 Pay with Wallet (USDC)
+                      </button>
+                    </div>
+
+                    {checkoutTab === "card" ? (
+                      <div className="guest-card-note">
+                        Checkout directly as a guest with Visa, Mastercard, Amex, Apple Pay, or Google Pay — no account needed.
+                      </div>
+                    ) : (
                       <div className="privy-connected-info">
-                        <div className="privy-info-top">
-                          <span>
-                            <strong>Signed in:</strong> {userDisplay}
-                          </span>
-                          <button
-                            type="button"
-                            className="usdc-refresh-btn"
-                            disabled={loadingBalances}
-                            onClick={() => void refreshUsdcBalances()}
-                            title="Refresh USDC balances"
-                          >
-                            {loadingBalances ? "Checking…" : "↻ Refresh USDC"}
-                          </button>
-                        </div>
-
-                        {primarySolWallet && (
-                          <div className="wallet-line">
-                            <span>
-                              Solana: <code>{shortAddr(primarySolWallet.address)}</code>
-                            </span>
-                            <strong className="usdc-bal-pill">
-                              {usdcBalances.solana === null
-                                ? "— USDC"
-                                : `${usdcBalances.solana.toFixed(2)} USDC`}
-                            </strong>
-                          </div>
-                        )}
-                        {primaryEvmWallet && (
-                          <>
-                            <div className="wallet-line">
-                              <span>
-                                Base: <code>{shortAddr(primaryEvmWallet.address)}</code>
-                              </span>
-                              <strong className="usdc-bal-pill">
-                                {usdcBalances.base === null
-                                  ? "— USDC"
-                                  : `${usdcBalances.base.toFixed(2)} USDC`}
-                              </strong>
-                            </div>
-                            <div className="wallet-line">
-                              <span>
-                                Ethereum: <code>{shortAddr(primaryEvmWallet.address)}</code>
-                              </span>
-                              <strong className="usdc-bal-pill">
-                                {usdcBalances.ethereum === null
-                                  ? "— USDC"
-                                  : `${usdcBalances.ethereum.toFixed(2)} USDC`}
-                              </strong>
-                            </div>
-                          </>
-                        )}
-
-                        <div className="pay-chain-row">
-                          <span className="options-label">USDC Network:</span>
+                        <div className="pay-chain-row" style={{ marginTop: 0 }}>
+                          <span className="options-label">Choose USDC Network:</span>
                           <div className="options-row">
                             <button
                               type="button"
-                              className={`option-pill ${payMethod === "solana" ? "active" : ""}`}
-                              onClick={() => setPayMethod("solana")}
+                              className={`option-pill ${walletChain === "solana" ? "active" : ""}`}
+                              onClick={() => setWalletChain("solana")}
                             >
                               Solana USDC
                             </button>
                             <button
                               type="button"
-                              className={`option-pill ${payMethod === "base" ? "active" : ""}`}
-                              onClick={() => setPayMethod("base")}
+                              className={`option-pill ${walletChain === "base" ? "active" : ""}`}
+                              onClick={() => setWalletChain("base")}
                             >
                               Base USDC
                             </button>
                             <button
                               type="button"
-                              className={`option-pill ${payMethod === "ethereum" ? "active" : ""}`}
-                              onClick={() => setPayMethod("ethereum")}
+                              className={`option-pill ${walletChain === "ethereum" ? "active" : ""}`}
+                              onClick={() => setWalletChain("ethereum")}
                             >
                               Ethereum USDC
                             </button>
                           </div>
                         </div>
 
-                        <div className="usdc-status-row">
-                          <span
-                            className={`usdc-status-tag ${hasEnoughUsdc ? "ready" : "low"}`}
-                          >
-                            {hasEnoughUsdc
-                              ? `✓ Ready (${activeUsdcBalance?.toFixed(2)} USDC)`
-                              : `Need $${subtotalUsd} USDC on ${payMethod.toUpperCase()}`}
-                          </span>
+                        {activeWalletConnected ? (
+                          <>
+                            <div className="privy-info-top" style={{ marginTop: "0.35rem" }}>
+                              <span>
+                                <strong>
+                                  {walletChain === "solana"
+                                    ? solanaWallet?.walletName
+                                    : evmWallet?.walletName}
+                                  :
+                                </strong>{" "}
+                                <code>
+                                  {shortAddr(
+                                    walletChain === "solana"
+                                      ? solanaWallet?.address
+                                      : evmWallet?.address,
+                                  )}
+                                </code>
+                              </span>
+                              <button
+                                type="button"
+                                className="usdc-refresh-btn"
+                                disabled={loadingBalances}
+                                onClick={() => void refreshUsdcBalances()}
+                              >
+                                {loadingBalances ? "Checking…" : "↻ Refresh"}
+                              </button>
+                            </div>
+                            <div className="usdc-status-row">
+                              <span
+                                className={`usdc-status-tag ${hasEnoughUsdc ? "ready" : "low"}`}
+                              >
+                                {activeUsdcBalance === null
+                                  ? "Checking USDC balance…"
+                                  : hasEnoughUsdc
+                                    ? `✓ ${activeUsdcBalance.toFixed(2)} USDC Ready`
+                                    : `Balance: ${activeUsdcBalance.toFixed(2)} USDC (need $${subtotalUsd})`}
+                              </span>
+                            </div>
+                          </>
+                        ) : (
                           <button
                             type="button"
-                            className="usdc-fund-btn"
-                            onClick={() => void handleFundUsdc()}
+                            className="cp-btn cp-btn-purple cp-btn-sm full-width"
+                            style={{ marginTop: "0.45rem" }}
+                            onClick={() => void handleConnectWallet(walletChain)}
                           >
-                            + Add / Buy USDC
+                            <span className="cp-btn-badge" aria-hidden="true">⚡</span>
+                            <span>
+                              {walletChain === "solana"
+                                ? "Connect Phantom / Solflare"
+                                : "Connect MetaMask / Coinbase"}
+                            </span>
                           </button>
-                        </div>
+                        )}
                       </div>
-                    ) : (
-                      <button
-                        type="button"
-                        className="cp-btn cp-btn-purple full-width"
-                        disabled={!ready}
-                        onClick={() => handlePrivyLogin("drawer")}
-                      >
-                        <span className="cp-btn-badge" aria-hidden="true">⚡</span>
-                        <span>Sign In / Connect Wallet with Privy</span>
-                      </button>
                     )}
                   </div>
 
@@ -1512,7 +1508,7 @@ export default function App() {
                     />
                     <input
                       type="email"
-                      placeholder="Email for Order Confirmation *"
+                      placeholder="Email for Order Confirmation & Tracking *"
                       value={shipping.email}
                       onChange={(e) => setShipping({ ...shipping, email: e.target.value })}
                       required
@@ -1541,7 +1537,9 @@ export default function App() {
                       <input
                         type="text"
                         placeholder={
-                          shipping.country === "US" || shipping.country === "CA" || shipping.country === "AU"
+                          shipping.country === "US" ||
+                          shipping.country === "CA" ||
+                          shipping.country === "AU"
                             ? "State Code * (e.g. CA)"
                             : "State / Region"
                         }
@@ -1595,12 +1593,12 @@ export default function App() {
                       <span className="cp-btn-badge" aria-hidden="true">✓</span>
                       <span>
                         {submitting
-                          ? "Processing Checkout..."
-                          : !authenticated
-                            ? `Connect Privy to Checkout ($${subtotalUsd})`
-                            : hasAnyTreasury
-                              ? `Pay $${subtotalUsd} USDC with Privy`
-                              : `Complete Privy Checkout — $${subtotalUsd}`}
+                          ? "Processing Order..."
+                          : checkoutTab === "card"
+                            ? `Pay $${subtotalUsd} with Card / Apple Pay`
+                            : activeWalletConnected
+                              ? `Pay $${subtotalUsd} USDC (${walletChain.toUpperCase()})`
+                              : `Connect Wallet & Pay $${subtotalUsd} USDC`}
                       </span>
                     </button>
                   </form>

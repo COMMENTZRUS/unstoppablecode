@@ -25,15 +25,12 @@ export const SHIPPING_COUNTRIES: Array<{ code: string; name: string }> = [
 ];
 
 /**
- * Paste your Privy Server Wallet public address(es) below from:
- * Privy Dashboard -> App (cmxu9w6nn00m10hl6a009w9zh) -> Wallets -> Server Wallets
- *
- * Once populated, checkout executes a live on-chain $69 USDC transfer directly
- * to your Privy Server Wallet on Solana and/or Base/Ethereum before dispatching
- * the order confirmation to llccmnt@gmail.com.
+ * Optional public USDC receiving wallet addresses (Solana and/or EVM Base/Ethereum).
+ * Once populated, guest wallet checkout executes a direct on-chain $69 USDC transfer
+ * from Phantom/Solflare or MetaMask/Coinbase Wallet with zero login required.
  */
-export const PRIVY_SERVER_WALLET_SOLANA = "";
-export const PRIVY_SERVER_WALLET_EVM = "";
+export const TREASURY_WALLET_SOLANA = "";
+export const TREASURY_WALLET_EVM = "";
 
 export const SOLANA_RPC_URL = "https://api.mainnet-beta.solana.com";
 export const SOLANA_USDC_MINT = "EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v";

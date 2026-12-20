@@ -18,31 +18,79 @@ const SOLANA_RPC_URLS = [SOLANA_RPC_URL, "https://solana-rpc.publicnode.com"];
 
 export type EvmChainChoice = "base" | "ethereum";
 
-const BASE58_ALPHABET = "123456789ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz";
+export interface InjectedSolanaProvider {
+  isPhantom?: boolean;
+  isSolflare?: boolean;
+  isBackpack?: boolean;
+  publicKey?: { toString(): string };
+  connect: () => Promise<{ publicKey?: { toString(): string } }>;
+  disconnect?: () => Promise<void>;
+  signAndSendTransaction: (
+    tx: unknown,
+  ) => Promise<{ signature?: string } | string>;
+}
 
-export function encodeBase58(bytes: Uint8Array): string {
-  if (!bytes || bytes.length === 0) return "";
-  const digits = [0];
-  for (let i = 0; i < bytes.length; i++) {
-    let carry = bytes[i];
-    for (let j = 0; j < digits.length; j++) {
-      carry += digits[j] << 8;
-      digits[j] = carry % 58;
-      carry = (carry / 58) | 0;
-    }
-    while (carry > 0) {
-      digits.push(carry % 58);
-      carry = (carry / 58) | 0;
-    }
+export interface InjectedEthereumProvider {
+  isMetaMask?: boolean;
+  isCoinbaseWallet?: boolean;
+  request: (args: { method: string; params?: unknown[] }) => Promise<unknown>;
+}
+
+function getSolanaProvider(): { provider: InjectedSolanaProvider; name: string } | null {
+  const w = window as unknown as {
+    phantom?: { solana?: InjectedSolanaProvider };
+    solflare?: InjectedSolanaProvider;
+    backpack?: InjectedSolanaProvider;
+    solana?: InjectedSolanaProvider;
+  };
+  if (w.phantom?.solana) return { provider: w.phantom.solana, name: "Phantom" };
+  if (w.solflare) return { provider: w.solflare, name: "Solflare" };
+  if (w.backpack) return { provider: w.backpack, name: "Backpack" };
+  if (w.solana) return { provider: w.solana, name: "Solana Wallet" };
+  return null;
+}
+
+function getEthereumProvider(): { provider: InjectedEthereumProvider; name: string } | null {
+  const w = window as unknown as { ethereum?: InjectedEthereumProvider };
+  if (!w.ethereum) return null;
+  const name = w.ethereum.isCoinbaseWallet
+    ? "Coinbase Wallet"
+    : w.ethereum.isMetaMask
+      ? "MetaMask"
+      : "Ethereum Wallet";
+  return { provider: w.ethereum, name };
+}
+
+export async function connectSolanaWallet(): Promise<{ address: string; walletName: string }> {
+  const found = getSolanaProvider();
+  if (!found) {
+    throw new Error(
+      "No Solana wallet detected. Install Phantom or Solflare (or switch to Credit Card / Base).",
+    );
   }
-  let result = "";
-  for (let i = 0; i < bytes.length && bytes[i] === 0; i++) {
-    result += BASE58_ALPHABET[0];
+  const resp = await found.provider.connect();
+  const address = resp?.publicKey?.toString() || found.provider.publicKey?.toString();
+  if (!address) {
+    throw new Error("Could not read Solana wallet address.");
   }
-  for (let i = digits.length - 1; i >= 0; i--) {
-    result += BASE58_ALPHABET[digits[i]];
+  return { address, walletName: found.name };
+}
+
+export async function connectEvmWallet(): Promise<{ address: string; walletName: string }> {
+  const found = getEthereumProvider();
+  if (!found) {
+    throw new Error(
+      "No EVM wallet detected. Install MetaMask or Coinbase Wallet (or switch to Credit Card / Solana).",
+    );
   }
-  return result;
+  const accounts = (await found.provider.request({
+    method: "eth_requestAccounts",
+  })) as string[];
+  const address = accounts?.[0];
+  if (!address) {
+    throw new Error("No account authorized in wallet.");
+  }
+  return { address, walletName: found.name };
 }
 
 export function encodeErc20Transfer(toAddress: string, amountMicro: bigint): string {
@@ -58,7 +106,7 @@ export async function fetchEvmUsdcBalance(
   const contract = chain === "base" ? BASE_USDC_CONTRACT : ETHEREUM_USDC_CONTRACT;
   const rpcs = chain === "base" ? BASE_RPC_URLS : ETHEREUM_RPC_URLS;
   const paddedAddr = address.toLowerCase().replace(/^0x/, "").padStart(64, "0");
-  const data = `0x70a08231${paddedAddr}`; // balanceOf(address)
+  const data = `0x70a08231${paddedAddr}`;
 
   for (const rpcUrl of rpcs) {
     try {
@@ -110,7 +158,7 @@ export async function fetchSolanaUsdcBalance(address: string): Promise<number | 
               data?: {
                 parsed?: {
                   info?: {
-                    tokenAmount?: { uiAmount?: number; uiAmountString?: string };
+                    tokenAmount?: { uiAmount?: number };
                   };
                 };
               };
@@ -136,33 +184,52 @@ export async function fetchSolanaUsdcBalance(address: string): Promise<number | 
 }
 
 export async function payEvmUsdc(params: {
-  wallet: {
-    address: string;
-    switchChain?: (chainId: number) => Promise<void>;
-    getEthereumProvider: () => Promise<{
-      request: (args: { method: string; params?: unknown[] }) => Promise<unknown>;
-    }>;
-  };
+  fromAddress: string;
   recipient: string;
   amountUsd: number;
   chain: EvmChainChoice;
 }): Promise<string> {
-  const chainId = params.chain === "base" ? 8453 : 1;
-  const contract = params.chain === "base" ? BASE_USDC_CONTRACT : ETHEREUM_USDC_CONTRACT;
-
-  if (params.wallet.switchChain) {
-    await params.wallet.switchChain(chainId);
+  const found = getEthereumProvider();
+  if (!found) {
+    throw new Error("No EVM wallet found in browser.");
   }
 
-  const provider = await params.wallet.getEthereumProvider();
+  const targetChainHex = params.chain === "base" ? "0x2105" : "0x1";
+  const contract = params.chain === "base" ? BASE_USDC_CONTRACT : ETHEREUM_USDC_CONTRACT;
+
+  try {
+    await found.provider.request({
+      method: "wallet_switchEthereumChain",
+      params: [{ chainId: targetChainHex }],
+    });
+  } catch (err: unknown) {
+    const code = (err as { code?: number })?.code;
+    if (code === 4902 && params.chain === "base") {
+      await found.provider.request({
+        method: "wallet_addEthereumChain",
+        params: [
+          {
+            chainId: "0x2105",
+            chainName: "Base",
+            nativeCurrency: { name: "Ether", symbol: "ETH", decimals: 18 },
+            rpcUrls: ["https://mainnet.base.org"],
+            blockExplorerUrls: ["https://basescan.org"],
+          },
+        ],
+      });
+    } else {
+      throw err;
+    }
+  }
+
   const amountMicro = BigInt(Math.round(params.amountUsd * 1_000_000));
   const data = encodeErc20Transfer(params.recipient, amountMicro);
 
-  const txHash = (await provider.request({
+  const txHash = (await found.provider.request({
     method: "eth_sendTransaction",
     params: [
       {
-        from: params.wallet.address,
+        from: params.fromAddress,
         to: contract,
         data,
         value: "0x0",
@@ -188,8 +255,12 @@ export async function paySolanaUsdc(params: {
   fromAddress: string;
   recipient: string;
   amountUsd: number;
-  signAndSend: (serializedTx: Uint8Array) => Promise<string>;
 }): Promise<string> {
+  const found = getSolanaProvider();
+  if (!found) {
+    throw new Error("No Solana wallet found in browser.");
+  }
+
   const { Connection, PublicKey, Transaction, TransactionInstruction } = await import(
     "@solana/web3.js"
   );
@@ -239,6 +310,10 @@ export async function paySolanaUsdc(params: {
   const tx = new Transaction({ recentBlockhash: blockhash, feePayer: fromPk });
   tx.add(createDestAtaIx, transferIx);
 
-  const serialized = tx.serialize({ requireAllSignatures: false, verifySignatures: false });
-  return params.signAndSend(serialized);
+  const sent = await found.provider.signAndSendTransaction(tx);
+  const sig = typeof sent === "string" ? sent : sent?.signature;
+  if (!sig) {
+    throw new Error("Solana wallet did not return a transaction signature.");
+  }
+  return sig;
 }

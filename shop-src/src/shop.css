@@ -1287,6 +1287,39 @@ code {
   color: #18181b;
 }
 
+.checkout-method-tabs {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.45rem;
+}
+
+.method-tab-btn {
+  background: #ffffff;
+  color: #18181b;
+  border: 2px solid #18181b;
+  border-radius: 6px;
+  padding: 0.48rem 0.45rem;
+  font-size: 0.78rem;
+  font-weight: 900;
+  cursor: pointer;
+  box-shadow: 2px 2px 0 #18181b;
+  text-align: center;
+}
+
+.method-tab-btn.active {
+  background: var(--gold);
+}
+
+.guest-card-note {
+  background: #ffffff;
+  border: 1.5px solid #18181b;
+  border-radius: 6px;
+  padding: 0.55rem 0.7rem;
+  font-size: 0.78rem;
+  color: #3f3f46;
+  line-height: 1.4;
+}
+
 .privy-connected-info {
   background: #ffffff;
   border: 1.5px solid #18181b;

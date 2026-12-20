@@ -592,7 +592,7 @@ export default function App() {
         body: JSON.stringify({
           orderId,
           txHash: txHash || undefined,
-          payMethod: txHash ? walletChain : undefined,
+          payMethod: checkoutTab === "card" ? "card_draft" : walletChain,
           recipient: recipientPayload,
           items: itemsPayload,
         }),

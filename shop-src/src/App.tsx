@@ -1154,7 +1154,7 @@ export default function App() {
               </div>
               <h1 className="shop-title">Unstoppable Code Shop</h1>
               <p className="shop-subtitle">
-                Limited-run <strong>AI Hollywood</strong> &amp; <strong>Unstoppable Code</strong> gear. Every drop is <strong>$69</strong> (stickers come in an <strong>80-pack — 20 sheets</strong>) — click any piece for full details or sign in with <strong>Privy</strong> to check out in seconds.
+                Limited-run <strong>AI Hollywood</strong> &amp; <strong>Unstoppable Code</strong> gear. Every drop is <strong>$69</strong> (stickers come in a <strong>20-pack</strong>) — click any piece for full details or sign in with <strong>Privy</strong> to check out in seconds.
               </p>
             </div>
           </header>

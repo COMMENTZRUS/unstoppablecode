@@ -1699,7 +1699,7 @@ export default function App() {
       <footer className="shop-footer">
         <div className="shop-footer-inner">
           <span>
-            <strong>UNSTOPPABLE CODE LLC</strong> — Official Merch Store
+            <strong>UNSTOPPABLE CODE</strong> — Official Merch Store
           </span>
           <div className="shop-footer-links">
             <a href="/">Home</a>

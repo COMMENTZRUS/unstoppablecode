@@ -73,6 +73,7 @@ export interface Product {
   recommendedIds: string[];
   externalUrl?: string;
   externalCtaLabel?: string;
+  isDigital?: boolean;
 }
 
 const TEE_SIZE_GUIDE: SizeRow[] = [
@@ -515,12 +516,57 @@ export const PRODUCTS: Product[] = [
     optionsLabel: "Format",
     options: ["Kindle Edition"],
     recommendedIds: [
+      "infinite-greed-ebook",
       "crooked-boomers-book",
       "not-today-doomer-hat",
-      "ai-hollywood-crewneck-black",
     ],
     externalUrl: "https://www.amazon.com/dp/B0DK5FMQWF",
     externalCtaLabel: "Buy on Amazon — $99",
+  },
+  {
+    id: "infinite-greed-ebook",
+    sku: "IG-PDF-001",
+    category: "Book • Direct PDF Ebook",
+    edition: "2026 Ebook Edition • Instant PDF Download",
+    name: "INFINITE GREED — Ebook Edition",
+    tagline:
+      "How Boundless Boomer Greed and a Rigged Legal System Led to the FTX Collapse — 111-page instant DRM-free PDF download.",
+    badge: "INSTANT PDF",
+    badgeColor: "#10b981",
+    shadowColor: "#facc15",
+    priceUsd: 69,
+    image: "/assets/shop/infinite-greed-ebook.jpg",
+    isDigital: true,
+    description:
+      "Direct 111-page PDF ebook dissecting Boomer financial monopolies, regulatory weaponization, the takedown of FTX, selective justice, and the Cypherpunk roadmap for DeFi.",
+    longDescription: [
+      '"Infinite Greed: How Boundless Boomer Greed and a Rigged Legal System Led to the FTX Collapse" (2026 Ebook Edition) pulls back the curtain on decades of financialization, bank bailouts, media spin, and selective prosecution — contrasting how Wall Street insiders walk away with fines while crypto innovators face the full weight of the state.',
+      "Spanning 4 parts, 13 chapters, an in-depth Afterword comparing the 2024 TD Bank scandal with Ryan Salame's prosecution, and 3 reference appendices (FTX Timeline, Cypherpunk & DeFi Principles, and a DeFi Glossary), this edition is delivered directly from Unstoppable Code as an instant, DRM-free PDF the moment you complete checkout.",
+    ],
+    highlights: [
+      "Instant direct PDF download page unlocked immediately after payment ($0 shipping)",
+      "Full 111-page 2026 Ebook Edition — 4 parts, 13 chapters, Preface & Afterword",
+      "Deep-dive chapters on regulatory capture, media spin, selective justice, and DeFi",
+      "Includes 3 appendices: FTX Timeline, Cypherpunk Principles & DeFi Glossary",
+      "DRM-free PDF — read on any laptop, tablet, phone, or e-reader forever",
+    ],
+    specs: [
+      { label: "Title", value: "Infinite Greed — Ebook Edition (2026)" },
+      { label: "Format", value: "DRM-Free PDF (111 Pages • 1.9 MB)" },
+      { label: "Delivery", value: "Instant Direct PDF Download Page After Payment" },
+      { label: "Shipping", value: "$0 — Instant Digital Delivery Worldwide" },
+      { label: "Checkout", value: "Credit Card / Apple Pay or USDC (No Login)" },
+      { label: "SKU", value: "IG-PDF-001" },
+    ],
+    shippingNote:
+      "Instant digital delivery ($0 shipping). Immediately after paying by Credit Card, Apple Pay, or USDC, you are taken straight to your private PDF download page — with a 30-day bookmarkable access link.",
+    optionsLabel: "Format",
+    options: ["PDF Ebook (Instant Download)"],
+    recommendedIds: [
+      "crooked-boomers-book",
+      "crooked-lawyers-book",
+      "not-today-doomer-crewneck",
+    ],
   },
 ];
 

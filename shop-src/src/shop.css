@@ -1543,6 +1543,188 @@ code {
   color: #3f3f46;
 }
 
+/* Digital Delivery Pill & Post-Payment PDF Download Page */
+.digital-delivery-pill {
+  background: #dcfce7;
+  color: #14532d;
+  border: 2px solid #18181b;
+  border-radius: 7px;
+  padding: 0.5rem 0.7rem;
+  font-size: 0.8rem;
+  font-weight: 900;
+  text-align: center;
+  margin-bottom: 0.6rem;
+  box-shadow: 2px 2px 0 #18181b;
+}
+
+.download-main {
+  max-width: 860px;
+}
+
+.download-status-card {
+  background: #ffffff;
+  color: #18181b;
+  border: 2.5px solid #18181b;
+  border-radius: 14px;
+  padding: 2.2rem 1.5rem;
+  text-align: center;
+  box-shadow: 8px 8px 0 var(--gold);
+}
+
+.download-status-card h1 {
+  margin: 0.5rem 0 0.45rem;
+  font-size: 1.55rem;
+}
+
+.download-status-card p {
+  margin: 0 auto 1.25rem;
+  max-width: 520px;
+  color: #3f3f46;
+  font-size: 0.94rem;
+  line-height: 1.5;
+}
+
+.download-hero-card {
+  display: grid;
+  grid-template-columns: minmax(0, 0.75fr) minmax(0, 1.25fr);
+  gap: 1.5rem;
+  background: #ffffff;
+  color: #18181b;
+  border: 2.5px solid #18181b;
+  border-radius: 14px;
+  padding: 1.35rem;
+  box-shadow: 8px 8px 0 var(--cp-green);
+}
+
+.download-cover-col {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+  min-width: 0;
+}
+
+.download-cover-frame {
+  position: relative;
+  border: 2px solid #18181b;
+  border-radius: 10px;
+  overflow: hidden;
+  background: #0f172a;
+  box-shadow: 4px 4px 0 #18181b;
+}
+
+.download-cover-img {
+  width: 100%;
+  height: auto;
+  display: block;
+}
+
+.download-info-col {
+  display: flex;
+  flex-direction: column;
+  gap: 0.85rem;
+  min-width: 0;
+}
+
+.download-verified-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  align-self: flex-start;
+  background: #dcfce7;
+  color: #14532d;
+  border: 2px solid #18181b;
+  border-radius: 999px;
+  padding: 0.25rem 0.75rem;
+  font-size: 0.76rem;
+  font-weight: 900;
+  box-shadow: 2px 2px 0 #18181b;
+}
+
+.download-title {
+  margin: 0;
+  font-size: 1.55rem;
+  line-height: 1.18;
+  color: #18181b;
+}
+
+.download-subtitle {
+  margin: 0;
+  font-size: 0.9rem;
+  color: #3f3f46;
+  line-height: 1.45;
+}
+
+.download-receipt-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.55rem;
+  background: #f8fafc;
+  border: 2px solid #18181b;
+  border-radius: 8px;
+  padding: 0.75rem;
+}
+
+.download-receipt-item {
+  display: flex;
+  flex-direction: column;
+  gap: 0.12rem;
+  min-width: 0;
+}
+
+.download-receipt-label {
+  font-size: 0.7rem;
+  font-weight: 900;
+  text-transform: uppercase;
+  color: #64748b;
+}
+
+.download-receipt-val {
+  font-size: 0.84rem;
+  font-weight: 900;
+  color: #18181b;
+  overflow-wrap: anywhere;
+}
+
+.download-btn-group {
+  display: flex;
+  flex-direction: column;
+  gap: 0.65rem;
+  margin-top: 0.25rem;
+}
+
+.download-mixed-note {
+  background: #eff6ff;
+  border: 2px solid #18181b;
+  border-radius: 8px;
+  padding: 0.65rem 0.8rem;
+  font-size: 0.82rem;
+  font-weight: 700;
+  color: #1e3a8a;
+}
+
+.download-tip {
+  margin: 0;
+  font-size: 0.8rem;
+  color: #52525b;
+  line-height: 1.45;
+}
+
+.download-tip a {
+  color: #2563eb;
+  font-weight: 900;
+}
+
+@media (max-width: 720px) {
+  .download-hero-card {
+    grid-template-columns: minmax(0, 1fr);
+    box-shadow: 5px 5px 0 var(--cp-green);
+  }
+
+  .download-receipt-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
 /* Footer */
 .shop-footer {
   padding: 1.5rem 1.25rem 2.25rem;

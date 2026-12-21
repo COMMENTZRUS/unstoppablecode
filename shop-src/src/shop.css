@@ -105,6 +105,20 @@ code {
   background-color: var(--purple-hover);
 }
 
+.cp-btn-amazon {
+  background-color: #f59e0b;
+  color: #18181b;
+}
+
+.cp-btn-amazon:hover:not(:disabled) {
+  background-color: #d97706;
+  color: #ffffff;
+}
+
+.cp-btn-amazon .cp-btn-badge {
+  color: #b45309;
+}
+
 .cp-btn-badge {
   display: inline-flex;
   min-width: 1.35rem;

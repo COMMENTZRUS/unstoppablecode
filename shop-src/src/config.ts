@@ -71,6 +71,8 @@ export interface Product {
   optionsLabel: string;
   options: string[];
   recommendedIds: string[];
+  externalUrl?: string;
+  externalCtaLabel?: string;
 }
 
 const TEE_SIZE_GUIDE: SizeRow[] = [
@@ -300,8 +302,98 @@ export const PRODUCTS: Product[] = [
     recommendedIds: [
       "not-today-doomer-hat",
       "uc-vintage-tee",
-      "ai-hollywood-crewneck-white",
+      "crooked-boomers-book",
     ],
+  },
+  {
+    id: "crooked-boomers-book",
+    sku: "B0DJ3GCBNG",
+    category: "Book • Amazon Kindle Edition",
+    edition: "By UNSTOPPABLE CODE • Instant Kindle Delivery",
+    name: "CROOKED BOOMERS & VULTURE CAPITAL",
+    tagline:
+      "The Crypto Kid's Guide to Battling Debt Slavery and Centralized Control — by UNSTOPPABLE CODE.",
+    badge: "AMAZON KINDLE",
+    badgeColor: "#f59e0b",
+    shadowColor: "#38bdf8",
+    priceUsd: 100,
+    image: "/assets/shop/crooked-boomers.jpg",
+    description:
+      "A bold, unapologetic manifesto for the Crypto generation exposing rent-seeking TradFi tactics, debt slavery, and boomer-controlled centralization — and how Web 3 & DAOs fight back.",
+    longDescription: [
+      '"Crooked Boomers and Vulture Capital: The Crypto Kid\'s Guide to Battling Debt Slavery and Centralized Control" is a bold, unapologetic manifesto for the Crypto generation, exposing the exploitative mindset of the old-guard establishment that has dominated finance, real estate, media, and education for decades.',
+      "From debt-based investment models, convertible notes, and vulture-capitalist slumlords trying to hijack Web 3, to a scathing case study of Curt Schilling's 38 Studios and the rise of DAOs and sovereign decentralized governance — this book equips builders with the sharp humor and clarity to reject debt slavery and build an open future.",
+    ],
+    highlights: [
+      "Written & published by UNSTOPPABLE CODE — official studio release",
+      "Instant Kindle Edition delivery worldwide via Amazon",
+      "Deep dive into TradFi debt-slavery tactics vs. decentralized Web 3 ownership",
+      "Includes the 38 Studios case study & blueprint for sovereign DAO governance",
+      "Available immediately on Kindle apps and devices everywhere",
+    ],
+    specs: [
+      { label: "Author", value: "UNSTOPPABLE CODE" },
+      { label: "Format", value: "Kindle Edition (Instant Digital Delivery)" },
+      { label: "Amazon ASIN", value: "B0DJ3GCBNG" },
+      { label: "Price", value: "$100.00 on Amazon" },
+      { label: "Fulfillment", value: "Sold & delivered directly by Amazon.com" },
+      { label: "SKU", value: "B0DJ3GCBNG" },
+    ],
+    shippingNote: "Delivered instantly to your Kindle library or Kindle app upon purchase on Amazon.com.",
+    optionsLabel: "Format",
+    options: ["Kindle Edition"],
+    recommendedIds: [
+      "crooked-lawyers-book",
+      "uc-vintage-tee",
+      "not-today-doomer-hat",
+    ],
+    externalUrl: "https://www.amazon.com/dp/B0DJ3GCBNG",
+    externalCtaLabel: "Buy on Amazon — $100",
+  },
+  {
+    id: "crooked-lawyers-book",
+    sku: "B0DK5FMQWF",
+    category: "Book • Amazon Kindle Edition",
+    edition: "By UNSTOPPABLE CODE • Instant Kindle Delivery",
+    name: "CROOKED LAWYERS & CLICKBAIT JUSTICE",
+    tagline:
+      "How Boomers, Bureaucrats, and Bottom-Feeders Are Waging War on Crypto Innovators — by UNSTOPPABLE CODE.",
+    badge: "AMAZON KINDLE",
+    badgeColor: "#dc2626",
+    shadowColor: "#ef4444",
+    priceUsd: 99,
+    image: "/assets/shop/crooked-lawyers.jpg",
+    description:
+      "An unfiltered expose of crony capitalism, corrupt backroom deals, headline-chasing bureaucrats, and the war against crypto founders — packed with real-world cases and sharp wit.",
+    longDescription: [
+      'Welcome to the Circus. "Crooked Lawyers & Clickbait Justice: How Boomers, Bureaucrats, and Bottom-Feeders Are Waging War on Crypto Innovators" pulls back the curtain on a Kafkaesque system where open-source builders are treated like criminals by regulators who can barely spell blockchain.',
+      "Packed with real-world examples of crypto founders thrown under the bus for daring to innovate, backroom legal rackets, and clickbait media hacks — this follow-up from UNSTOPPABLE CODE arms readers with the facts to see through the spin, push back, and have a little fun along the way.",
+    ],
+    highlights: [
+      "Written & published by UNSTOPPABLE CODE — companion release to Crooked Boomers",
+      "Instant Kindle Edition delivery worldwide via Amazon",
+      "Real-world breakdown of regulatory overreach and clickbait media spin",
+      "Unfiltered look at how decentralized tech threatens entrenched middlemen",
+      "Available immediately on Kindle apps and devices everywhere",
+    ],
+    specs: [
+      { label: "Author", value: "UNSTOPPABLE CODE" },
+      { label: "Format", value: "Kindle Edition (Instant Digital Delivery)" },
+      { label: "Amazon ASIN", value: "B0DK5FMQWF" },
+      { label: "Price", value: "$99.00 on Amazon" },
+      { label: "Fulfillment", value: "Sold & delivered directly by Amazon.com" },
+      { label: "SKU", value: "B0DK5FMQWF" },
+    ],
+    shippingNote: "Delivered instantly to your Kindle library or Kindle app upon purchase on Amazon.com.",
+    optionsLabel: "Format",
+    options: ["Kindle Edition"],
+    recommendedIds: [
+      "crooked-boomers-book",
+      "not-today-doomer-hat",
+      "ai-hollywood-crewneck-black",
+    ],
+    externalUrl: "https://www.amazon.com/dp/B0DK5FMQWF",
+    externalCtaLabel: "Buy on Amazon — $99",
   },
 ];
 

@@ -826,9 +826,19 @@ export default function App() {
               </button>
 
               <div className="pdp-trust-strip">
-                <div className="trust-pill">🚀 Worldwide Shipping</div>
-                <div className="trust-pill">💳 Card or USDC</div>
-                <div className="trust-pill">✨ No Login Needed</div>
+                {activeProduct.externalUrl ? (
+                  <>
+                    <div className="trust-pill">📖 Instant Kindle</div>
+                    <div className="trust-pill">🛒 Amazon Checkout</div>
+                    <div className="trust-pill">✍️ Unstoppable Code</div>
+                  </>
+                ) : (
+                  <>
+                    <div className="trust-pill">🚀 Worldwide Shipping</div>
+                    <div className="trust-pill">💳 Card or USDC</div>
+                    <div className="trust-pill">✨ No Login Needed</div>
+                  </>
+                )}
               </div>
             </div>
 
@@ -837,7 +847,7 @@ export default function App() {
                 <span className="pdp-category-tag">{activeProduct.category}</span>
                 <span className="pdp-stock-pill">
                   <span className="stock-dot" aria-hidden="true" />
-                  In Stock
+                  {activeProduct.externalUrl ? "Available Instantly" : "In Stock"}
                 </span>
               </div>
 
@@ -847,7 +857,11 @@ export default function App() {
               <div className="pdp-price-row">
                 <span className="pdp-price-badge">${activeProduct.priceUsd}</span>
                 <div className="pdp-price-notes">
-                  <strong>Credit Card / Apple Pay or USDC</strong>
+                  <strong>
+                    {activeProduct.externalUrl
+                      ? "Sold & Delivered on Amazon"
+                      : "Credit Card / Apple Pay or USDC"}
+                  </strong>
                   <span>{activeProduct.edition} • SKU: {activeProduct.sku}</span>
                 </div>
               </div>
@@ -923,48 +937,72 @@ export default function App() {
                 )}
               </div>
 
-              <div className="pdp-qty-block">
-                <span className="options-label">Quantity:</span>
-                <div className="pdp-qty-control">
+              {!activeProduct.externalUrl && (
+                <div className="pdp-qty-block">
+                  <span className="options-label">Quantity:</span>
+                  <div className="pdp-qty-control">
+                    <button
+                      type="button"
+                      className="pdp-qty-btn"
+                      onClick={() => setPdpQty((q) => Math.max(1, q - 1))}
+                      aria-label="Decrease quantity"
+                    >
+                      −
+                    </button>
+                    <span className="pdp-qty-num">{pdpQty}</span>
+                    <button
+                      type="button"
+                      className="pdp-qty-btn"
+                      onClick={() => setPdpQty((q) => Math.min(20, q + 1))}
+                      aria-label="Increase quantity"
+                    >
+                      +
+                    </button>
+                  </div>
+                </div>
+              )}
+
+              {activeProduct.externalUrl ? (
+                <div className="pdp-cta-single">
+                  <a
+                    href={activeProduct.externalUrl}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="cp-btn cp-btn-lg cp-btn-amazon full-width"
+                    onClick={() =>
+                      trackShopEvent("amazon_buy_click", {
+                        item_id: activeProduct.id,
+                        item_name: activeProduct.name,
+                        value: activeProduct.priceUsd,
+                        source: "pdp",
+                      })
+                    }
+                  >
+                    <span className="cp-btn-badge" aria-hidden="true">↗</span>
+                    <span>{activeProduct.externalCtaLabel || `Buy on Amazon — $${activeProduct.priceUsd}`}</span>
+                  </a>
+                </div>
+              ) : (
+                <div className="pdp-cta-stack">
                   <button
                     type="button"
-                    className="pdp-qty-btn"
-                    onClick={() => setPdpQty((q) => Math.max(1, q - 1))}
-                    aria-label="Decrease quantity"
+                    className="cp-btn cp-btn-lg full-width"
+                    onClick={() => addToCart(activeProduct, pdpQty, true, "pdp")}
                   >
-                    −
+                    <span className="cp-btn-badge" aria-hidden="true">+</span>
+                    <span>Add to Cart — ${activeProduct.priceUsd * pdpQty}</span>
                   </button>
-                  <span className="pdp-qty-num">{pdpQty}</span>
+
                   <button
                     type="button"
-                    className="pdp-qty-btn"
-                    onClick={() => setPdpQty((q) => Math.min(20, q + 1))}
-                    aria-label="Increase quantity"
+                    className="cp-btn cp-btn-lg cp-btn-purple full-width"
+                    onClick={() => handleBuyNow(activeProduct, pdpQty)}
                   >
-                    +
+                    <span className="cp-btn-badge" aria-hidden="true">⚡</span>
+                    <span>Buy Now (Guest)</span>
                   </button>
                 </div>
-              </div>
-
-              <div className="pdp-cta-stack">
-                <button
-                  type="button"
-                  className="cp-btn cp-btn-lg full-width"
-                  onClick={() => addToCart(activeProduct, pdpQty, true, "pdp")}
-                >
-                  <span className="cp-btn-badge" aria-hidden="true">+</span>
-                  <span>Add to Cart — ${activeProduct.priceUsd * pdpQty}</span>
-                </button>
-
-                <button
-                  type="button"
-                  className="cp-btn cp-btn-lg cp-btn-purple full-width"
-                  onClick={() => handleBuyNow(activeProduct, pdpQty)}
-                >
-                  <span className="cp-btn-badge" aria-hidden="true">⚡</span>
-                  <span>Buy Now (Guest)</span>
-                </button>
-              </div>
+              )}
 
               <div className="pdp-highlights-box">
                 <div className="pdp-highlights-title">Why You'll Love It</div>
@@ -1129,14 +1167,34 @@ export default function App() {
                       >
                         View Details →
                       </button>
-                      <button
-                        type="button"
-                        className="cp-btn cp-btn-sm"
-                        onClick={() => addToCart(rec, 1, true, "recommended")}
-                      >
-                        <span className="cp-btn-badge" aria-hidden="true">+</span>
-                        <span>Add — ${rec.priceUsd}</span>
-                      </button>
+                      {rec.externalUrl ? (
+                        <a
+                          href={rec.externalUrl}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="cp-btn cp-btn-sm cp-btn-amazon"
+                          onClick={() =>
+                            trackShopEvent("amazon_buy_click", {
+                              item_id: rec.id,
+                              item_name: rec.name,
+                              value: rec.priceUsd,
+                              source: "recommended",
+                            })
+                          }
+                        >
+                          <span className="cp-btn-badge" aria-hidden="true">↗</span>
+                          <span>Amazon</span>
+                        </a>
+                      ) : (
+                        <button
+                          type="button"
+                          className="cp-btn cp-btn-sm"
+                          onClick={() => addToCart(rec, 1, true, "recommended")}
+                        >
+                          <span className="cp-btn-badge" aria-hidden="true">+</span>
+                          <span>Add — ${rec.priceUsd}</span>
+                        </button>
+                      )}
                     </div>
                   </div>
                 </article>
@@ -1150,13 +1208,13 @@ export default function App() {
           <header className="shop-hero">
             <div className="shop-hero-inner">
               <div className="shop-hero-badges">
-                <span className="order-badge badge-gold">🛍️ OFFICIAL MERCH DROP</span>
-                <span className="order-badge badge-green">ALL ITEMS $69</span>
+                <span className="order-badge badge-gold">🛍️ OFFICIAL MERCH &amp; BOOKS</span>
+                <span className="order-badge badge-green">MERCH $69</span>
                 <span className="order-badge badge-purple">CARD OR WALLET • NO LOGIN</span>
               </div>
               <h1 className="shop-title">Unstoppable Code Shop</h1>
               <p className="shop-subtitle">
-                Limited-run <strong>AI Hollywood</strong> &amp; <strong>Unstoppable Code</strong> gear. Every drop is <strong>$69</strong> — guest checkout with <strong>Credit Card</strong> or <strong>USDC Wallet</strong>, no account required.
+                Limited-run <strong>AI Hollywood</strong> &amp; <strong>Unstoppable Code</strong> gear &amp; books. Merch drops are <strong>$69</strong> — guest checkout with <strong>Credit Card</strong> or <strong>USDC Wallet</strong>, no account required.
               </p>
             </div>
           </header>
@@ -1224,14 +1282,34 @@ export default function App() {
                       </div>
 
                       <div className="card-cta-group">
-                        <button
-                          type="button"
-                          className="cp-btn product-add-btn"
-                          onClick={() => addToCart(product, 1, true, "catalog")}
-                        >
-                          <span className="cp-btn-badge" aria-hidden="true">+</span>
-                          <span>Add to Cart — ${product.priceUsd}</span>
-                        </button>
+                        {product.externalUrl ? (
+                          <a
+                            href={product.externalUrl}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="cp-btn cp-btn-amazon product-add-btn"
+                            onClick={() =>
+                              trackShopEvent("amazon_buy_click", {
+                                item_id: product.id,
+                                item_name: product.name,
+                                value: product.priceUsd,
+                                source: "catalog",
+                              })
+                            }
+                          >
+                            <span className="cp-btn-badge" aria-hidden="true">↗</span>
+                            <span>{product.externalCtaLabel || `Buy on Amazon — $${product.priceUsd}`}</span>
+                          </a>
+                        ) : (
+                          <button
+                            type="button"
+                            className="cp-btn product-add-btn"
+                            onClick={() => addToCart(product, 1, true, "catalog")}
+                          >
+                            <span className="cp-btn-badge" aria-hidden="true">+</span>
+                            <span>Add to Cart — ${product.priceUsd}</span>
+                          </button>
+                        )}
                         <a
                           href={`/shop/?product=${product.id}`}
                           className="card-details-link"

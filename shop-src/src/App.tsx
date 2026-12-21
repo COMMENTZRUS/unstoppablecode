@@ -1569,7 +1569,7 @@ export default function App() {
               <div className="shop-hero-badges">
                 <span className="order-badge badge-gold">🛍️ OFFICIAL MERCH &amp; BOOKS</span>
                 <span className="order-badge badge-green">MERCH $69</span>
-                <span className="order-badge badge-purple">CARD OR WALLET • NO LOGIN</span>
+                <span className="order-badge badge-purple">CARD OR CRYPTO WALLET</span>
               </div>
               <h1 className="shop-title">Unstoppable Code Shop</h1>
               <p className="shop-subtitle">

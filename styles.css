@@ -1440,11 +1440,11 @@ code {
 }
 
 /* ==========================================================================
-   OG NFT COLLECTION CTA (Below Browser Extension, Before Footer Hero)
+   OG NFT COLLECTION CTA (Below Browser Extension)
    ========================================================================== */
 .section-og-nft {
   padding-top: 0;
-  padding-bottom: 13.5rem;
+  padding-bottom: 2.75rem;
 }
 
 .og-nft-card {
@@ -1471,6 +1471,61 @@ code {
 
 .og-nft-copy {
   min-width: 0;
+}
+
+/* ==========================================================================
+   LIVING HISTORY BROWSER EXTENSION CTA (Below OG NFT, Before Footer Hero)
+   ========================================================================== */
+.section-living-history {
+  padding-top: 0;
+  padding-bottom: 13.5rem;
+}
+
+.living-history-card {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 2rem;
+  background: #16a34a;
+  border: 3px solid #18181b;
+  border-radius: 12px;
+  padding: 2rem 2.4rem;
+  box-shadow: 8px 8px 0 #ffffff;
+}
+
+.living-history-card .badge-lh-dark {
+  background: #18181b;
+  color: #ffffff;
+}
+
+.living-history-card .category-chip {
+  background: #ffffff;
+  color: #18181b;
+}
+
+.living-history-card .extension-cta-desc {
+  color: #ecfdf5;
+}
+
+.living-history-card .cp-browser-btn {
+  background-color: #18181b;
+  color: #ffffff;
+  box-shadow: 3px 3px 0 #ffffff;
+}
+
+.living-history-card .cp-browser-btn:hover {
+  background-color: #27272a;
+}
+
+.living-history-copy {
+  min-width: 0;
+}
+
+.living-history-ver {
+  font-size: 0.82rem;
+  font-weight: 700;
+  color: #ecfdf5;
+  text-align: center;
 }
 
 /* ==========================================================================
@@ -1644,7 +1699,8 @@ code {
   }
 
   .extension-cta-card,
-  .og-nft-card {
+  .og-nft-card,
+  .living-history-card {
     grid-template-columns: minmax(0, 1fr);
     padding: 1.5rem;
     gap: 1.15rem;
@@ -1733,15 +1789,22 @@ code {
     box-shadow: 5px 5px 0 var(--accent-gold);
   }
 
+  .living-history-card {
+    padding: 1.2rem;
+    gap: 1rem;
+    box-shadow: 5px 5px 0 #ffffff;
+  }
+
   .section-contact {
     padding-bottom: 2.5rem;
   }
 
-  .section-extension-cta {
+  .section-extension-cta,
+  .section-og-nft {
     padding-bottom: 2rem;
   }
 
-  .section-og-nft {
+  .section-living-history {
     padding-bottom: 9rem;
   }
 

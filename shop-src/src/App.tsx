@@ -1,5 +1,7 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
+  EBOOK_PRODUCTS,
+  MERCH_PRODUCTS,
   ORDER_NOTIFICATION_EMAIL,
   PRINTFUL_API_BASE,
   PRODUCTS,
@@ -52,6 +54,22 @@ interface ShippingInfo {
 type CheckoutTab = "card" | "wallet";
 type WalletChain = "solana" | "base" | "ethereum";
 type DetailTab = "description" | "specs" | "shipping";
+type StoreSection = "shop" | "ebooks";
+
+function readStoreSectionFromUrl(): StoreSection {
+  try {
+    if (window.location.pathname.toLowerCase().startsWith("/ebooks")) {
+      return "ebooks";
+    }
+    const params = new URLSearchParams(window.location.search);
+    if (params.get("view") === "ebooks") return "ebooks";
+    const prod = getProductById(params.get("product"));
+    if (prod?.isBook) return "ebooks";
+  } catch {
+    // ignore URL parse errors
+  }
+  return "shop";
+}
 
 interface DownloadProductInfo {
   id: string;
@@ -179,6 +197,7 @@ function trackVirtualPageView(title: string) {
 }
 
 export default function App() {
+  const [storeSection, setStoreSection] = useState<StoreSection>(() => readStoreSectionFromUrl());
   const [activeProductId, setActiveProductId] = useState<string | null>(() => readProductIdFromUrl());
   const [downloadQuery, setDownloadQuery] = useState<DownloadQuery | null>(() =>
     readDownloadQueryFromUrl(),
@@ -382,6 +401,7 @@ export default function App() {
   // Listen to browser Back/Forward buttons
   useEffect(() => {
     const onPopState = () => {
+      setStoreSection(readStoreSectionFromUrl());
       setActiveProductId(readProductIdFromUrl());
       setDownloadQuery(readDownloadQueryFromUrl());
       setPdpQty(1);
@@ -394,14 +414,19 @@ export default function App() {
   }, []);
 
   const hasTrackedInitialPageRef = useRef(false);
+  const isEbooksView = storeSection === "ebooks";
+  const visibleProducts = isEbooksView ? EBOOK_PRODUCTS : MERCH_PRODUCTS;
+  const storeBasePath = isEbooksView ? "/ebooks/" : "/shop/";
 
   // Update page title, virtual SPA page_view & GA4 view_item / view_item_list
   useEffect(() => {
     const nextTitle = downloadQuery
-      ? "Download Your PDF Ebook — Unstoppable Code Shop"
+      ? "Download Your PDF Ebook — Unstoppable Code E-Books"
       : activeProduct
-        ? `${activeProduct.name} ($${activeProduct.priceUsd}) — Unstoppable Code Shop`
-        : "Shop — Unstoppable Code Merch ($69)";
+        ? `${activeProduct.name} ($${activeProduct.priceUsd}) — Unstoppable Code ${activeProduct.isBook ? "E-Books" : "Shop"}`
+        : isEbooksView
+          ? "E-Books — Unstoppable Code Books & Direct PDFs"
+          : "Shop — Unstoppable Code Merch ($69)";
     document.title = nextTitle;
 
     if (hasTrackedInitialPageRef.current) {
@@ -422,23 +447,45 @@ export default function App() {
       });
     } else {
       trackShopEvent("view_item_list", {
-        item_list_id: "unstoppable_code_merch",
-        item_list_name: "Unstoppable Code Shop",
-        items: PRODUCTS.map((p, idx) => ({ ...toGaItem(p, undefined, 1), index: idx })),
+        item_list_id: isEbooksView ? "unstoppable_code_ebooks" : "unstoppable_code_merch",
+        item_list_name: isEbooksView ? "Unstoppable Code E-Books" : "Unstoppable Code Shop",
+        items: visibleProducts.map((p, idx) => ({ ...toGaItem(p, undefined, 1), index: idx })),
       });
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [activeProduct, downloadQuery]);
+  }, [activeProduct, downloadQuery, isEbooksView]);
+
+  const navigateToSection = useCallback((section: StoreSection) => {
+    const targetPath = section === "ebooks" ? "/ebooks/" : "/shop/";
+    window.history.pushState({ section }, "", targetPath);
+    setStoreSection(section);
+    setDownloadQuery(null);
+    setActiveProductId(null);
+    setPdpQty(1);
+    setActiveTab("description");
+    setSizeGuideOpen(false);
+    window.scrollTo({ top: 0, behavior: "smooth" });
+  }, []);
 
   const navigateToProduct = useCallback(
     (productId: string | null, source: "catalog" | "recommended" | "nav" = "nav") => {
+      let nextSection: StoreSection = storeSection;
       if (productId) {
         const target = getProductById(productId);
         if (target) {
+          nextSection = target.isBook ? "ebooks" : "shop";
           const listId =
-            source === "recommended" ? "recommended_products" : "unstoppable_code_merch";
+            source === "recommended"
+              ? "recommended_products"
+              : target.isBook
+                ? "unstoppable_code_ebooks"
+                : "unstoppable_code_merch";
           const listName =
-            source === "recommended" ? "You May Also Like" : "Unstoppable Code Shop";
+            source === "recommended"
+              ? "You May Also Like"
+              : target.isBook
+                ? "Unstoppable Code E-Books"
+                : "Unstoppable Code Shop";
           trackShopEvent("select_item", {
             item_list_id: listId,
             item_list_name: listName,
@@ -453,19 +500,13 @@ export default function App() {
           }
         }
       }
-      const url = new URL(window.location.href);
-      url.searchParams.delete("download");
-      url.searchParams.delete("token");
-      url.searchParams.delete("session_id");
-      url.searchParams.delete("order_id");
-      url.searchParams.delete("total");
+      const nextBasePath = nextSection === "ebooks" ? "/ebooks/" : "/shop/";
+      const url = new URL(nextBasePath, window.location.origin);
       if (productId) {
         url.searchParams.set("product", productId);
-      } else {
-        url.searchParams.delete("product");
       }
-      url.hash = "";
-      window.history.pushState({ productId }, "", url.toString());
+      window.history.pushState({ productId, section: nextSection }, "", url.toString());
+      setStoreSection(nextSection);
       setDownloadQuery(null);
       setActiveProductId(productId);
       setPdpQty(1);
@@ -473,7 +514,7 @@ export default function App() {
       setSizeGuideOpen(false);
       window.scrollTo({ top: 0, behavior: "smooth" });
     },
-    [activeProductId, selectedOptions],
+    [activeProductId, selectedOptions, storeSection],
   );
 
   const totalItems = useMemo(() => cart.reduce((acc, item) => acc + item.qty, 0), [cart]);
@@ -979,11 +1020,21 @@ export default function App() {
                 className="back-home-link back-shop-btn"
                 onClick={() => navigateToProduct(null)}
               >
-                ← All Merch
+                {isEbooksView ? "← All E-Books" : "← All Merch"}
               </button>
             ) : (
               <a href="/" className="back-home-link">← Main Site</a>
             )}
+            <a
+              href={isEbooksView ? "/shop/" : "/ebooks/"}
+              className="back-home-link"
+              onClick={(e) => {
+                e.preventDefault();
+                navigateToSection(isEbooksView ? "shop" : "ebooks");
+              }}
+            >
+              {isEbooksView ? "🛍️ Merch Shop" : "📚 E-Books"}
+            </a>
           </div>
 
           <div className="shop-nav-right">
@@ -1027,13 +1078,13 @@ export default function App() {
               <a href="/">Home</a>
               <span className="crumb-sep">/</span>
               <a
-                href="/shop/"
+                href="/ebooks/"
                 onClick={(e) => {
                   e.preventDefault();
-                  navigateToProduct(null);
+                  navigateToSection("ebooks");
                 }}
               >
-                Shop
+                E-Books
               </a>
               <span className="crumb-sep">/</span>
               <span className="crumb-current">PDF Download</span>
@@ -1042,9 +1093,9 @@ export default function App() {
             <button
               type="button"
               className="pdp-back-pill"
-              onClick={() => navigateToProduct(null)}
+              onClick={() => navigateToSection("ebooks")}
             >
-              ← Back to Shop
+              ← Back to E-Books
             </button>
           </div>
 
@@ -1178,13 +1229,13 @@ export default function App() {
               <a href="/">Home</a>
               <span className="crumb-sep">/</span>
               <a
-                href="/shop/"
+                href={activeProduct.isBook ? "/ebooks/" : "/shop/"}
                 onClick={(e) => {
                   e.preventDefault();
-                  navigateToProduct(null);
+                  navigateToSection(activeProduct.isBook ? "ebooks" : "shop");
                 }}
               >
-                Shop
+                {activeProduct.isBook ? "E-Books" : "Shop"}
               </a>
               <span className="crumb-sep">/</span>
               <span className="crumb-current">{activeProduct.name}</span>
@@ -1193,9 +1244,9 @@ export default function App() {
             <button
               type="button"
               className="pdp-back-pill"
-              onClick={() => navigateToProduct(null)}
+              onClick={() => navigateToSection(activeProduct.isBook ? "ebooks" : "shop")}
             >
-              ← Back to Shop
+              {activeProduct.isBook ? "← Back to E-Books" : "← Back to Shop"}
             </button>
           </div>
 
@@ -1529,9 +1580,11 @@ export default function App() {
               <button
                 type="button"
                 className="pdp-back-pill"
-                onClick={() => navigateToProduct(null)}
+                onClick={() => navigateToSection(activeProduct.isBook ? "ebooks" : "shop")}
               >
-                View All {PRODUCTS.length} Items →
+                {activeProduct.isBook
+                  ? `View All ${EBOOK_PRODUCTS.length} E-Books →`
+                  : `View All ${MERCH_PRODUCTS.length} Items →`}
               </button>
             </div>
 
@@ -1543,7 +1596,7 @@ export default function App() {
                   style={{ "--card-shadow": rec.shadowColor } as React.CSSProperties}
                 >
                   <a
-                    href={`/shop/?product=${rec.id}`}
+                    href={`${rec.isBook ? "/ebooks/" : "/shop/"}?product=${rec.id}`}
                     className="product-img-btn"
                     onClick={(e) => {
                       e.preventDefault();
@@ -1564,7 +1617,7 @@ export default function App() {
                   <div className="product-body">
                     <h3 className="product-name">
                       <a
-                        href={`/shop/?product=${rec.id}`}
+                        href={`${rec.isBook ? "/ebooks/" : "/shop/"}?product=${rec.id}`}
                         className="product-name-link"
                         onClick={(e) => {
                           e.preventDefault();
@@ -1624,21 +1677,37 @@ export default function App() {
         <>
           <header className="shop-hero">
             <div className="shop-hero-inner">
-              <div className="shop-hero-badges">
-                <span className="order-badge badge-gold">🛍️ OFFICIAL MERCH &amp; BOOKS</span>
-                <span className="order-badge badge-green">MERCH $69</span>
-                <span className="order-badge badge-purple">CARD OR CRYPTO WALLET</span>
-              </div>
-              <h1 className="shop-title">Unstoppable Code Shop</h1>
-              <p className="shop-subtitle">
-                Limited-run <strong>AI Hollywood</strong> &amp; <strong>Unstoppable Code</strong> gear &amp; books. Merch drops are <strong>$69</strong> — guest checkout with <strong>Credit Card</strong> or <strong>USDC Wallet</strong>, no account required.
-              </p>
+              {isEbooksView ? (
+                <>
+                  <div className="shop-hero-badges">
+                    <span className="order-badge badge-gold">📚 OFFICIAL E-BOOKS</span>
+                    <span className="order-badge badge-green">KINDLE &amp; INSTANT PDF</span>
+                    <span className="order-badge badge-purple">CARD OR CRYPTO WALLET</span>
+                  </div>
+                  <h1 className="shop-title">Unstoppable Code E-Books</h1>
+                  <p className="shop-subtitle">
+                    Unfiltered books on crypto, finance &amp; decentralization by <strong>Unstoppable Code</strong> — available on <strong>Amazon Kindle</strong> and as an <strong>instant direct PDF download</strong>.
+                  </p>
+                </>
+              ) : (
+                <>
+                  <div className="shop-hero-badges">
+                    <span className="order-badge badge-gold">🛍️ OFFICIAL MERCH DROP</span>
+                    <span className="order-badge badge-green">EVERY ITEM $69</span>
+                    <span className="order-badge badge-purple">CARD OR CRYPTO WALLET</span>
+                  </div>
+                  <h1 className="shop-title">Unstoppable Code Shop</h1>
+                  <p className="shop-subtitle">
+                    Limited-run <strong>AI Hollywood</strong> &amp; <strong>Unstoppable Code</strong> gear. Every drop is <strong>$69</strong> — guest checkout with <strong>Credit Card</strong> or <strong>USDC Wallet</strong>, no account required.
+                  </p>
+                </>
+              )}
             </div>
           </header>
 
           <main className="shop-main">
             <div className="shop-grid">
-              {PRODUCTS.map((product) => {
+              {visibleProducts.map((product) => {
                 const chosen = selectedOptions[product.id] || product.options[0];
                 return (
                   <article
@@ -1647,7 +1716,7 @@ export default function App() {
                     style={{ "--card-shadow": product.shadowColor } as React.CSSProperties}
                   >
                     <a
-                      href={`/shop/?product=${product.id}`}
+                      href={`${storeBasePath}?product=${product.id}`}
                       className="product-img-btn"
                       onClick={(e) => {
                         e.preventDefault();
@@ -1668,7 +1737,7 @@ export default function App() {
                     <div className="product-body">
                       <h2 className="product-name">
                         <a
-                          href={`/shop/?product=${product.id}`}
+                          href={`${storeBasePath}?product=${product.id}`}
                           className="product-name-link"
                           onClick={(e) => {
                             e.preventDefault();
@@ -1734,7 +1803,7 @@ export default function App() {
                           </button>
                         )}
                         <a
-                          href={`/shop/?product=${product.id}`}
+                          href={`${storeBasePath}?product=${product.id}`}
                           className="card-details-link"
                           onClick={(e) => {
                             e.preventDefault();
@@ -1757,7 +1826,7 @@ export default function App() {
       <footer className="shop-footer">
         <div className="shop-footer-inner">
           <span>
-            <strong>UNSTOPPABLE CODE</strong> — Official Merch Store
+            <strong>UNSTOPPABLE CODE</strong> — {isEbooksView ? "Official E-Books" : "Official Merch Store"}
           </span>
           <div className="shop-footer-links">
             <a href="/">Home</a>
@@ -1765,10 +1834,19 @@ export default function App() {
               href="/shop/"
               onClick={(e) => {
                 e.preventDefault();
-                navigateToProduct(null);
+                navigateToSection("shop");
               }}
             >
-              All Merch
+              Unstoppable Shop
+            </a>
+            <a
+              href="/ebooks/"
+              onClick={(e) => {
+                e.preventDefault();
+                navigateToSection("ebooks");
+              }}
+            >
+              E-Books
             </a>
             <a href="/#contact">Support</a>
             <a href={`mailto:${ORDER_NOTIFICATION_EMAIL}`}>Order Help</a>

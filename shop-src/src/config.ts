@@ -88,6 +88,7 @@ export interface Product {
   externalUrl?: string;
   externalCtaLabel?: string;
   isDigital?: boolean;
+  isBook?: boolean;
 }
 
 const TEE_SIZE_GUIDE: SizeRow[] = [
@@ -460,6 +461,7 @@ export const PRODUCTS: Product[] = [
     shadowColor: "#38bdf8",
     priceUsd: 100,
     image: "/assets/shop/crooked-boomers.jpg",
+    isBook: true,
     description:
       "A bold, unapologetic manifesto for the Crypto generation exposing rent-seeking TradFi tactics, debt slavery, and boomer-controlled centralization — and how Web 3 & DAOs fight back.",
     longDescription: [
@@ -505,6 +507,7 @@ export const PRODUCTS: Product[] = [
     shadowColor: "#ef4444",
     priceUsd: 99,
     image: "/assets/shop/crooked-lawyers.jpg",
+    isBook: true,
     description:
       "An unfiltered expose of crony capitalism, corrupt backroom deals, headline-chasing bureaucrats, and the war against crypto founders — packed with real-world cases and sharp wit.",
     longDescription: [
@@ -551,6 +554,7 @@ export const PRODUCTS: Product[] = [
     priceUsd: 69,
     image: "/assets/shop/infinite-greed-ebook.jpg",
     isDigital: true,
+    isBook: true,
     description:
       "Direct 111-page PDF ebook dissecting Boomer financial monopolies, regulatory weaponization, the takedown of FTX, selective justice, and the Cypherpunk roadmap for DeFi.",
     longDescription: [
@@ -584,17 +588,21 @@ export const PRODUCTS: Product[] = [
   },
 ];
 
+export const MERCH_PRODUCTS: Product[] = PRODUCTS.filter((p) => !p.isBook);
+export const EBOOK_PRODUCTS: Product[] = PRODUCTS.filter((p) => Boolean(p.isBook));
+
 export function getProductById(id: string | null | undefined): Product | undefined {
   if (!id) return undefined;
   return PRODUCTS.find((p) => p.id === id);
 }
 
 export function getRecommendedProducts(product: Product): Product[] {
+  const pool = product.isBook ? EBOOK_PRODUCTS : MERCH_PRODUCTS;
   const explicit = product.recommendedIds
-    .map((id) => PRODUCTS.find((p) => p.id === id))
+    .map((id) => pool.find((p) => p.id === id))
     .filter((p): p is Product => Boolean(p && p.id !== product.id));
   if (explicit.length >= 3) return explicit.slice(0, 3);
-  const fallback = PRODUCTS.filter(
+  const fallback = pool.filter(
     (p) => p.id !== product.id && !explicit.some((e) => e.id === p.id),
   );
   return [...explicit, ...fallback].slice(0, 3);

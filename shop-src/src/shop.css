@@ -1544,6 +1544,102 @@ code {
 }
 
 /* Digital Delivery Pill & Post-Payment PDF Download Page */
+.promo-box {
+  margin: 0.65rem 0 0.7rem;
+  padding-top: 0.6rem;
+  border-top: 1.5px dashed #d4d4d8;
+}
+
+.promo-input-row {
+  display: flex;
+  gap: 0.45rem;
+}
+
+.promo-input {
+  flex: 1;
+  min-width: 0;
+  background: #ffffff;
+  color: #18181b;
+  border: 2px solid #18181b;
+  border-radius: 6px;
+  padding: 0.4rem 0.6rem;
+  font-size: 0.82rem;
+  font-weight: 800;
+  text-transform: uppercase;
+  box-shadow: 2px 2px 0 #18181b;
+}
+
+.promo-apply-btn {
+  background: var(--gold);
+  color: #18181b;
+  border: 2px solid #18181b;
+  border-radius: 6px;
+  padding: 0.4rem 0.85rem;
+  font-size: 0.82rem;
+  font-weight: 900;
+  cursor: pointer;
+  box-shadow: 2px 2px 0 #18181b;
+  white-space: nowrap;
+}
+
+.promo-apply-btn:hover {
+  background: #eab308;
+}
+
+.promo-applied-pill {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  background: #dcfce7;
+  color: #14532d;
+  border: 2px solid #18181b;
+  border-radius: 6px;
+  padding: 0.42rem 0.65rem;
+  font-size: 0.8rem;
+  font-weight: 900;
+  box-shadow: 2px 2px 0 #18181b;
+}
+
+.promo-remove-btn {
+  background: #ffffff;
+  color: #991b1b;
+  border: 1.5px solid #18181b;
+  border-radius: 4px;
+  padding: 0.14rem 0.45rem;
+  font-size: 0.72rem;
+  font-weight: 900;
+  cursor: pointer;
+}
+
+.promo-remove-btn:hover {
+  background: #fee2e2;
+}
+
+.promo-error-msg {
+  margin-top: 0.35rem;
+  color: #b91c1c;
+  font-size: 0.76rem;
+  font-weight: 800;
+}
+
+.summary-discount {
+  color: #15803d;
+  font-weight: 900;
+}
+
+.promo-free-banner {
+  background: #dcfce7;
+  color: #14532d;
+  border: 2px solid #18181b;
+  border-radius: 8px;
+  padding: 0.65rem 0.75rem;
+  font-size: 0.82rem;
+  font-weight: 800;
+  line-height: 1.4;
+  box-shadow: 2px 2px 0 #18181b;
+}
+
 .digital-delivery-pill {
   background: #dcfce7;
   color: #14532d;

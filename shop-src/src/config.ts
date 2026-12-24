@@ -9,6 +9,20 @@ export const PRINTFUL_API_BASE = "https://unstoppablecode-printful-api.vercel.ap
 export const SHIPPING_US_USD = 10;
 export const SHIPPING_INTL_USD = 16;
 
+export interface PromoCodeConfig {
+  code: string;
+  amountOffUsd: number;
+  label: string;
+}
+
+export const PROMO_CODES: Record<string, PromoCodeConfig> = {
+  USC100: {
+    code: "USC100",
+    amountOffUsd: 100,
+    label: "$100 Off Store Promo",
+  },
+};
+
 export const SHIPPING_COUNTRIES: Array<{ code: string; name: string }> = [
   { code: "US", name: "United States" },
   { code: "CA", name: "Canada" },

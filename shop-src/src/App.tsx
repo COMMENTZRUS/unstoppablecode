@@ -3,6 +3,7 @@ import {
   ORDER_NOTIFICATION_EMAIL,
   PRINTFUL_API_BASE,
   PRODUCTS,
+  PROMO_CODES,
   SHIPPING_COUNTRIES,
   SHIPPING_INTL_USD,
   SHIPPING_US_USD,
@@ -11,6 +12,7 @@ import {
   getProductById,
   getRecommendedProducts,
   type Product,
+  type PromoCodeConfig,
 } from "./config";
 import {
   connectEvmWallet,
@@ -223,13 +225,24 @@ export default function App() {
 
   const [submitting, setSubmitting] = useState(false);
   const [statusError, setStatusError] = useState<string | null>(null);
+  const [promoInput, setPromoInput] = useState("");
+  const [appliedPromo, setAppliedPromo] = useState<PromoCodeConfig | null>(() => {
+    try {
+      const code = new URLSearchParams(window.location.search).get("promo")?.trim().toUpperCase();
+      return code && PROMO_CODES[code] ? PROMO_CODES[code] : null;
+    } catch {
+      return null;
+    }
+  });
+  const [promoError, setPromoError] = useState<string | null>(null);
   const [orderSuccess, setOrderSuccess] = useState<{
     orderId: string;
     printfulOrderId?: number;
     printfulStatus?: string;
     totalUsd: number;
     txHash?: string;
-    mode: "card_stripe" | "card_order" | "wallet_usdc" | "wallet_reserved";
+    promoCode?: string;
+    mode: "card_stripe" | "card_order" | "wallet_usdc" | "wallet_reserved" | "promo_free";
   } | null>(null);
 
   const activeProduct = useMemo(() => getProductById(activeProductId), [activeProductId]);
@@ -473,7 +486,37 @@ export default function App() {
   const isDigitalOnlyCart = cart.length > 0 && !hasPhysicalItems;
   const isUsShipping = shipping.country.trim().toUpperCase() === "US";
   const shippingUsd = hasPhysicalItems ? (isUsShipping ? SHIPPING_US_USD : SHIPPING_INTL_USD) : 0;
-  const grandTotalUsd = subtotalUsd + shippingUsd;
+  const preDiscountTotalUsd = subtotalUsd + shippingUsd;
+  const discountUsd = appliedPromo ? Math.min(preDiscountTotalUsd, appliedPromo.amountOffUsd) : 0;
+  const grandTotalUsd = Math.max(0, Number((preDiscountTotalUsd - discountUsd).toFixed(2)));
+  const isFreeOrder = Boolean(appliedPromo && cart.length > 0 && grandTotalUsd === 0);
+
+  const handleApplyPromo = () => {
+    const cleaned = promoInput.trim().toUpperCase();
+    if (!cleaned) {
+      setPromoError("Enter a discount code first.");
+      return;
+    }
+    const found = PROMO_CODES[cleaned];
+    if (!found) {
+      setPromoError(`"${cleaned}" is not a valid discount code.`);
+      return;
+    }
+    setAppliedPromo(found);
+    setPromoInput("");
+    setPromoError(null);
+    setStatusError(null);
+    trackShopEvent("promo_code_applied", {
+      code: found.code,
+      amount_off_usd: found.amountOffUsd,
+    });
+  };
+
+  const handleRemovePromo = () => {
+    setAppliedPromo(null);
+    setPromoError(null);
+    setStatusError(null);
+  };
 
   const hasSolanaTreasury = Boolean(TREASURY_WALLET_SOLANA.trim());
   const hasEvmTreasury = Boolean(TREASURY_WALLET_EVM.trim());
@@ -662,8 +705,8 @@ export default function App() {
     setSubmitting(true);
     const orderId = `UC-${Date.now().toString(36).toUpperCase()}`;
     let txHash = "";
-    let mode: "card_stripe" | "card_order" | "wallet_usdc" | "wallet_reserved" =
-      checkoutTab === "card" ? "card_order" : "wallet_reserved";
+    let mode: "card_stripe" | "card_order" | "wallet_usdc" | "wallet_reserved" | "promo_free" =
+      isFreeOrder ? "promo_free" : checkoutTab === "card" ? "card_order" : "wallet_reserved";
 
     const recipientPayload = {
       fullName: shipping.fullName.trim(),
@@ -683,13 +726,16 @@ export default function App() {
     }));
 
     try {
-      if (checkoutTab === "card") {
+      if (isFreeOrder) {
+        mode = "promo_free";
+      } else if (checkoutTab === "card") {
         // Attempt hosted Stripe guest checkout first if STRIPE_SECRET_KEY is configured on backend
         const stripeRes = await fetch(`${PRINTFUL_API_BASE}/api/stripe-checkout`, {
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({
             orderId,
+            promoCode: appliedPromo?.code || undefined,
             recipient: recipientPayload,
             items: itemsPayload,
           }),
@@ -697,6 +743,7 @@ export default function App() {
         const stripeData = (await stripeRes.json().catch(() => ({}))) as {
           ok?: boolean;
           configured?: boolean;
+          freeOrder?: boolean;
           checkoutUrl?: string;
           error?: string;
         };
@@ -708,8 +755,8 @@ export default function App() {
         if (stripeData.configured && !stripeData.ok) {
           throw new Error(stripeData.error || "Could not start Credit Card checkout.");
         }
-        // If Stripe isn't configured yet, continue to Printful draft + email invoice cleanly
-        mode = "card_order";
+        // If promo covers 100% or Stripe isn't configured yet, continue to /api/order cleanly
+        mode = stripeData.freeOrder ? "promo_free" : "card_order";
       } else {
         // Wallet USDC guest checkout (no login!)
         let activeSolAddr = solanaWallet?.address || "";
@@ -747,14 +794,20 @@ export default function App() {
         }
       }
 
-      // Submit order directly to Printful via the secure Vercel API bridge
+      // Submit order directly to Printful / Digital API via the secure Vercel bridge
       const pfRes = await fetch(`${PRINTFUL_API_BASE}/api/order`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           orderId,
           txHash: txHash || undefined,
-          payMethod: checkoutTab === "card" ? "card_draft" : walletChain,
+          promoCode: appliedPromo?.code || undefined,
+          payMethod:
+            mode === "promo_free"
+              ? "promo_free"
+              : checkoutTab === "card"
+                ? "card_draft"
+                : walletChain,
           recipient: recipientPayload,
           items: itemsPayload,
         }),
@@ -794,11 +847,13 @@ export default function App() {
             .join("\n");
 
       const paymentLabel =
-        mode === "wallet_usdc"
-          ? `PAID ON-CHAIN (${walletChain.toUpperCase()} USDC)`
-          : mode === "card_order"
-            ? "GUEST CARD ORDER (Draft Created)"
-            : `GUEST WALLET ORDER (${walletChain.toUpperCase()} — Draft Created)`;
+        mode === "promo_free"
+          ? `FREE ORDER — PROMO CODE ${appliedPromo?.code || "USC100"} (-$${discountUsd})`
+          : mode === "wallet_usdc"
+            ? `PAID ON-CHAIN (${walletChain.toUpperCase()} USDC)`
+            : mode === "card_order"
+              ? "GUEST CARD ORDER (Draft Created)"
+              : `GUEST WALLET ORDER (${walletChain.toUpperCase()} — Draft Created)`;
 
       try {
         await fetch(`https://formsubmit.co/ajax/${ORDER_NOTIFICATION_EMAIL}`, {
@@ -816,6 +871,8 @@ export default function App() {
                 : "pending",
             printful_status: pfData.status || "draft",
             payment_status: paymentLabel,
+            promo_code: appliedPromo?.code || "none",
+            discount_usd: discountUsd > 0 ? `-$${discountUsd}` : "$0",
             subtotal_usd: `$${subtotalUsd}`,
             shipping_usd: isDigitalOnlyCart
               ? "$0 (Instant Digital Delivery)"
@@ -891,6 +948,7 @@ export default function App() {
           printfulStatus: pfData.status,
           totalUsd: grandTotalUsd,
           txHash: txHash || undefined,
+          promoCode: appliedPromo?.code,
           mode,
         });
         setCart([]);
@@ -1855,6 +1913,52 @@ export default function App() {
                         </button>
                       </div>
                     )}
+                    {/* Discount / Promo Code Box */}
+                    <div className="promo-box">
+                      {appliedPromo ? (
+                        <div className="promo-applied-pill">
+                          <span>
+                            🏷️ <strong>{appliedPromo.code}</strong> applied (−${discountUsd})
+                          </span>
+                          <button
+                            type="button"
+                            className="promo-remove-btn"
+                            onClick={handleRemovePromo}
+                          >
+                            Remove
+                          </button>
+                        </div>
+                      ) : (
+                        <div className="promo-input-row">
+                          <input
+                            type="text"
+                            className="promo-input"
+                            placeholder="Discount code"
+                            value={promoInput}
+                            onChange={(e) => {
+                              setPromoInput(e.target.value);
+                              if (promoError) setPromoError(null);
+                            }}
+                            onKeyDown={(e) => {
+                              if (e.key === "Enter") {
+                                e.preventDefault();
+                                handleApplyPromo();
+                              }
+                            }}
+                            aria-label="Discount code"
+                          />
+                          <button
+                            type="button"
+                            className="promo-apply-btn"
+                            onClick={handleApplyPromo}
+                          >
+                            Apply
+                          </button>
+                        </div>
+                      )}
+                      {promoError && <div className="promo-error-msg">{promoError}</div>}
+                    </div>
+
                     <div className="summary-line">
                       <span>Subtotal</span>
                       <span>${subtotalUsd}</span>
@@ -1869,15 +1973,32 @@ export default function App() {
                       </span>
                       <span>{isDigitalOnlyCart ? "FREE ($0)" : `$${shippingUsd}`}</span>
                     </div>
+                    {discountUsd > 0 && appliedPromo && (
+                      <div className="summary-line summary-discount">
+                        <span>Discount ({appliedPromo.code})</span>
+                        <span>−${discountUsd}</span>
+                      </div>
+                    )}
                     <div className="summary-line summary-total">
                       <span>Total</span>
                       <strong>${grandTotalUsd}</strong>
                     </div>
                   </div>
 
-                  {/* Step 1: Payment Method (Guest Card OR Direct Wallet — Zero Login) */}
+                  {/* Step 1: Payment Method (or $0 Free Promo Confirmation) */}
                   <div className="checkout-box">
-                    <div className="checkout-step-title">1. Payment Method (No Login Required)</div>
+                    <div className="checkout-step-title">
+                      {isFreeOrder
+                        ? "1. Payment Covered by Promo Code"
+                        : "1. Payment Method (No Login Required)"}
+                    </div>
+                    {isFreeOrder ? (
+                      <div className="promo-free-banner">
+                        🎉 <strong>{appliedPromo?.code}</strong> covers 100% of this order (<strong>$0 due</strong>). No credit card or wallet required — just enter your{" "}
+                        {isDigitalOnlyCart ? "name and email" : "shipping details"} below!
+                      </div>
+                    ) : (
+                      <>
                     <div className="checkout-method-tabs">
                       <button
                         type="button"
@@ -1989,6 +2110,8 @@ export default function App() {
                           </button>
                         )}
                       </div>
+                    )}
+                      </>
                     )}
                   </div>
 
@@ -2104,15 +2227,19 @@ export default function App() {
                       <span>
                         {submitting
                           ? "Processing Order..."
-                          : checkoutTab === "card"
+                          : isFreeOrder
                             ? isDigitalOnlyCart
-                              ? `Pay $${grandTotalUsd} & Unlock PDF Download`
-                              : `Pay $${grandTotalUsd} with Card / Apple Pay`
-                            : activeWalletConnected
+                              ? "Complete Free Order ($0) & Unlock PDF"
+                              : "Complete Free Order ($0)"
+                            : checkoutTab === "card"
                               ? isDigitalOnlyCart
-                                ? `Pay $${grandTotalUsd} USDC & Unlock PDF`
-                                : `Pay $${grandTotalUsd} USDC (${walletChain.toUpperCase()})`
-                              : `Connect Wallet & Pay $${grandTotalUsd} USDC`}
+                                ? `Pay $${grandTotalUsd} & Unlock PDF Download`
+                                : `Pay $${grandTotalUsd} with Card / Apple Pay`
+                              : activeWalletConnected
+                                ? isDigitalOnlyCart
+                                  ? `Pay $${grandTotalUsd} USDC & Unlock PDF`
+                                  : `Pay $${grandTotalUsd} USDC (${walletChain.toUpperCase()})`
+                                : `Connect Wallet & Pay $${grandTotalUsd} USDC`}
                       </span>
                     </button>
                   </form>

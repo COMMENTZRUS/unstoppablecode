@@ -17,6 +17,7 @@
   --accent-green: #00c758;
   --accent-pink: #ec4899;
   --accent-sky: #0ea5e9;
+  --accent-rose: #d94664;
   --accent-teal: #1d4d6b;
   --accent-gold: #facc15;
 }
@@ -438,6 +439,7 @@ code {
 .project-card[data-accent="green"]  { --card-shadow: #00c758; }
 .project-card[data-accent="pink"]   { --card-shadow: #f472b6; }
 .project-card[data-accent="sky"]    { --card-shadow: #38bdf8; }
+.project-card[data-accent="rose"]   { --card-shadow: #fb7185; }
 .project-card[data-accent="teal"]   { --card-shadow: #2dd4bf; }
 
 .project-card.layout-reverse .project-copy {
@@ -472,6 +474,7 @@ code {
 .badge-green  { background: var(--accent-green); }
 .badge-pink   { background: var(--accent-pink); }
 .badge-sky    { background: var(--accent-sky); }
+.badge-rose   { background: var(--accent-rose); }
 .badge-teal   { background: var(--accent-teal); }
 .badge-gold   { background: var(--accent-gold); color: #18181b; }
 .badge-orange { background: #f97316; color: #ffffff; }
@@ -1124,6 +1127,107 @@ code {
 .rmv-ready-pill {
   background: #ccfbf1;
   color: #115e59;
+  border: 1.5px solid #18181b;
+  border-radius: 999px;
+  padding: 0.14rem 0.55rem;
+}
+
+/* --- 6. RateMy.Music Sunset Preview --- */
+.rmm-sunset {
+  background: linear-gradient(180deg, #fda4af 0%, #fed7aa 55%, #fff7ed 100%);
+  padding: 1.15rem;
+}
+
+.rmm-card {
+  background: #ffffff;
+  border: 2px solid #18181b;
+  border-radius: 10px;
+  padding: 0.95rem;
+  box-shadow: 4px 4px 0 #18181b;
+}
+
+.rmm-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  margin-bottom: 0.85rem;
+}
+
+.rmm-title {
+  font-weight: 900;
+  font-size: 0.92rem;
+  color: #0f172a;
+  overflow-wrap: anywhere;
+}
+
+.rmm-sub {
+  font-size: 0.75rem;
+  color: #475569;
+}
+
+.rmm-score-badge {
+  background: #fb7185;
+  color: #ffffff;
+  border: 2px solid #18181b;
+  border-radius: 6px;
+  padding: 0.24rem 0.55rem;
+  font-size: 0.85rem;
+  font-weight: 900;
+  box-shadow: 2px 2px 0 #18181b;
+  white-space: nowrap;
+}
+
+.rmm-bars {
+  display: flex;
+  flex-direction: column;
+  gap: 0.48rem;
+  margin-bottom: 0.85rem;
+}
+
+.rmm-bar-row {
+  display: grid;
+  grid-template-columns: 82px minmax(0, 1fr) 26px;
+  align-items: center;
+  gap: 0.45rem;
+  font-size: 0.78rem;
+  font-weight: 700;
+  color: #1e293b;
+}
+
+.rmm-track {
+  height: 11px;
+  background: #ffe4e6;
+  border: 1.5px solid #18181b;
+  border-radius: 999px;
+  overflow: hidden;
+}
+
+.rmm-fill {
+  height: 100%;
+  background: linear-gradient(90deg, #d94664, #f97316);
+}
+
+.rmm-ab-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  flex-wrap: wrap;
+  padding-top: 0.65rem;
+  border-top: 2px dashed #fecdd3;
+  font-size: 0.78rem;
+  font-weight: 700;
+}
+
+.rmm-ab-win {
+  color: #be123c;
+}
+
+.rmm-ready-pill {
+  background: #ffedd5;
+  color: #9a3412;
   border: 1.5px solid #18181b;
   border-radius: 999px;
   padding: 0.14rem 0.55rem;
@@ -1811,12 +1915,14 @@ code {
   .pano-body,
   .cp-mock-space,
   .rmv-sky,
+  .rmm-sunset,
   .ftd-canvas,
   .streamy-stage {
     padding: 0.8rem;
   }
 
-  .rmv-bar-row {
+  .rmv-bar-row,
+  .rmm-bar-row {
     grid-template-columns: 72px minmax(0, 1fr) 24px;
     font-size: 0.74rem;
   }

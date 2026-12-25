@@ -393,6 +393,19 @@ code {
   transform: translate(-1px, -1px);
 }
 
+.ticker-mobile-break {
+  display: none;
+}
+
+@media (max-width: 768px) {
+  .ticker-mobile-break {
+    display: block;
+    flex-basis: 100%;
+    height: 0;
+    margin-top: -0.55rem;
+  }
+}
+
 .ticker-pill-shop {
   background: var(--accent-gold);
   color: #18181b;

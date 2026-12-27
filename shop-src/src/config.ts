@@ -48,7 +48,7 @@ export const SHIPPING_COUNTRIES: Array<{ code: string; name: string }> = [
 export const TREASURY_WALLET_SOLANA = "4s35d4zUFAv1kkRtP1rCE2cvoGW2Aca9W9aM4atRbBpU";
 export const TREASURY_WALLET_EVM = "0xf42691Ba2056ECc7aB73C891b490DF2D3D7537Bb";
 
-export const SOLANA_RPC_URL = "https://api.mainnet-beta.solana.com";
+export const SOLANA_RPC_URL = `${PRINTFUL_API_BASE}/api/solana-rpc`;
 export const SOLANA_USDC_MINT = "EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v";
 export const BASE_USDC_CONTRACT = "0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913";
 export const ETHEREUM_USDC_CONTRACT = "0xA0b86991c6218b36c1d19D4a2e9Eb0cE3606eB48";

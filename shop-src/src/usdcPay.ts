@@ -134,6 +134,17 @@ export async function fetchEvmUsdcBalance(
 }
 
 export async function fetchSolanaUsdcBalance(address: string): Promise<number | null> {
+  const { PublicKey } = await import("@solana/web3.js");
+  const ownerPk = new PublicKey(address);
+  const tokenProgramId = new PublicKey(SPL_TOKEN_PROGRAM_ID);
+  const mintPk = new PublicKey(SOLANA_USDC_MINT);
+  const ataProgramId = new PublicKey(SPL_ATA_PROGRAM_ID);
+  const [ataPk] = PublicKey.findProgramAddressSync(
+    [ownerPk.toBuffer(), tokenProgramId.toBuffer(), mintPk.toBuffer()],
+    ataProgramId,
+  );
+  const ataAddress = ataPk.toBase58();
+
   for (const rpcUrl of SOLANA_RPC_URLS) {
     try {
       const res = await fetch(rpcUrl, {
@@ -142,40 +153,34 @@ export async function fetchSolanaUsdcBalance(address: string): Promise<number | 
         body: JSON.stringify({
           jsonrpc: "2.0",
           id: 1,
-          method: "getTokenAccountsByOwner",
-          params: [
-            address,
-            { mint: SOLANA_USDC_MINT },
-            { encoding: "jsonParsed", commitment: "confirmed" },
-          ],
+          method: "getTokenAccountBalance",
+          params: [ataAddress, { commitment: "confirmed" }],
         }),
       });
       if (!res.ok) continue;
       const json = (await res.json()) as {
         result?: {
-          value?: Array<{
-            account?: {
-              data?: {
-                parsed?: {
-                  info?: {
-                    tokenAmount?: { uiAmount?: number };
-                  };
-                };
-              };
-            };
-          }>;
+          value?: {
+            uiAmount?: number | null;
+            uiAmountString?: string;
+          };
         };
+        error?: { code?: number; message?: string };
       };
-      const accounts = json?.result?.value;
-      if (!Array.isArray(accounts)) continue;
-      let total = 0;
-      for (const acct of accounts) {
-        const ui = acct?.account?.data?.parsed?.info?.tokenAmount?.uiAmount;
-        if (typeof ui === "number" && Number.isFinite(ui)) {
-          total += ui;
+      if (json.error) {
+        const msg = String(json.error.message || "").toLowerCase();
+        if (msg.includes("could not find account") || msg.includes("invalid param")) {
+          return 0;
         }
+        continue;
       }
-      return total;
+      const val = json?.result?.value;
+      if (!val) continue;
+      if (typeof val.uiAmount === "number" && Number.isFinite(val.uiAmount)) {
+        return val.uiAmount;
+      }
+      const parsed = Number(val.uiAmountString || "0");
+      return Number.isFinite(parsed) ? parsed : 0;
     } catch {
       // try fallback RPC
     }

@@ -1,4 +1,9 @@
 .DS_Store
 Thumbs.db
 *.log
+.env
+.env.*
+.vercel/
 shop-src/node_modules/
+deck/
+*.pdf

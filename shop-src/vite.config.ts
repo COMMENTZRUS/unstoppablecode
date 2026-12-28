@@ -14,14 +14,47 @@ function emitEbooksEntryPlugin(): Plugin {
       if (!fs.existsSync(shopHtmlPath)) return;
 
       const shopHtml = fs.readFileSync(shopHtmlPath, "utf8");
+      const ebooksTitle = "E-Books — Unstoppable Code Books &amp; Direct PDFs";
+      const ebooksDesc =
+        "Official Unstoppable Code E-Books — Crooked Boomers, Crooked Lawyers, and Infinite Greed (instant direct PDF download). Pay with Card or USDC.";
+
       const ebooksHtml = shopHtml
-        .replace(
-          /<title>[\s\S]*?<\/title>/,
-          "<title>E-Books — Unstoppable Code Books &amp; Direct PDFs</title>",
-        )
+        .replace(/<title>[\s\S]*?<\/title>/, `<title>${ebooksTitle}</title>`)
         .replace(
           /<meta name="description" content="[^"]*"\s*\/>/,
-          '<meta name="description" content="Official Unstoppable Code E-Books — Crooked Boomers, Crooked Lawyers, and Infinite Greed (instant direct PDF download). Pay with Card or USDC." />',
+          `<meta name="description" content="${ebooksDesc}" />`,
+        )
+        .replace(
+          /<link rel="canonical" href="[^"]*"\s*\/>/,
+          '<link rel="canonical" href="https://unstoppablecode.com/ebooks/" />',
+        )
+        .replace(
+          /<meta property="og:title" content="[^"]*"\s*\/>/,
+          `<meta property="og:title" content="${ebooksTitle}" />`,
+        )
+        .replace(
+          /<meta property="og:description" content="[^"]*"\s*\/>/,
+          `<meta property="og:description" content="${ebooksDesc}" />`,
+        )
+        .replace(
+          /<meta property="og:url" content="[^"]*"\s*\/>/,
+          '<meta property="og:url" content="https://unstoppablecode.com/ebooks/" />',
+        )
+        .replace(
+          /<meta property="og:image" content="[^"]*"\s*\/>/,
+          '<meta property="og:image" content="https://unstoppablecode.com/assets/shop/infinite-greed-ebook.jpg" />',
+        )
+        .replace(
+          /<meta name="twitter:title" content="[^"]*"\s*\/>/,
+          `<meta name="twitter:title" content="${ebooksTitle}" />`,
+        )
+        .replace(
+          /<meta name="twitter:description" content="[^"]*"\s*\/>/,
+          `<meta name="twitter:description" content="${ebooksDesc}" />`,
+        )
+        .replace(
+          /<meta name="twitter:image" content="[^"]*"\s*\/>/,
+          '<meta name="twitter:image" content="https://unstoppablecode.com/assets/shop/infinite-greed-ebook.jpg" />',
         );
 
       fs.mkdirSync(ebooksDir, { recursive: true });
@@ -35,7 +68,7 @@ export default defineConfig({
   plugins: [
     react(),
     nodePolyfills({
-      include: ["buffer", "process", "stream", "crypto"],
+      include: ["buffer", "process"],
       globals: { Buffer: true, global: true, process: true },
     }),
     emitEbooksEntryPlugin(),

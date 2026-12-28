@@ -3,8 +3,8 @@
   --bg-space: #070919;
   --ink: #18181b;
   --muted: #3f3f46;
-  --cp-green: #00c758;
-  --cp-green-hover: #00a544;
+  --cp-green: #008a3e;
+  --cp-green-hover: #006f32;
   --gold: #facc15;
   --purple: #7c3aed;
   --purple-hover: #6d28d9;
@@ -23,8 +23,16 @@ body {
   font-family: var(--font-comic);
   background: var(--bg-space);
   color: var(--ink);
-  overflow-x: hidden;
   line-height: 1.5;
+}
+
+body {
+  overflow-x: clip;
+}
+
+:focus-visible {
+  outline: 3px solid var(--gold);
+  outline-offset: 2px;
 }
 
 button,
@@ -1031,6 +1039,10 @@ code {
   gap: 1.1rem;
 }
 
+.rec-grid.rec-grid-2 {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
 .rec-card {
   box-shadow: 6px 6px 0 var(--card-shadow, #38bdf8);
 }
@@ -1122,6 +1134,13 @@ code {
   border-radius: 12px;
   padding: 1rem;
   box-shadow: 8px 8px 0 var(--gold);
+}
+
+.lightbox-card .drawer-close {
+  position: absolute;
+  top: 0.75rem;
+  right: 0.75rem;
+  z-index: 2;
 }
 
 .lightbox-img {
@@ -1259,6 +1278,57 @@ code {
   cursor: pointer;
 }
 
+.qty-btn:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.cart-remove-btn {
+  background: #ffffff;
+  color: #991b1b;
+  border: 1.5px solid #18181b;
+  border-radius: 4px;
+  padding: 0.14rem 0.5rem;
+  font-size: 0.74rem;
+  font-weight: 900;
+  cursor: pointer;
+}
+
+.cart-remove-btn:hover {
+  background: #fee2e2;
+}
+
+.cart-notice-banner {
+  background: #fefce8;
+  color: #18181b;
+  border: 2px solid #18181b;
+  border-radius: 8px;
+  padding: 0.6rem 0.75rem;
+  font-size: 0.8rem;
+  font-weight: 800;
+  box-shadow: 2px 2px 0 var(--gold);
+}
+
+.pending-tx-banner {
+  background: #fef3c7;
+  color: #78350f;
+  border: 2px solid #18181b;
+  border-radius: 8px;
+  padding: 0.65rem 0.75rem;
+  font-size: 0.78rem;
+  font-weight: 800;
+  display: flex;
+  flex-direction: column;
+  gap: 0.45rem;
+  box-shadow: 2px 2px 0 #18181b;
+}
+
+.pending-tx-actions {
+  display: flex;
+  gap: 0.45rem;
+  flex-wrap: wrap;
+}
+
 .qty-val {
   font-weight: 900;
   min-width: 18px;
@@ -1317,18 +1387,6 @@ code {
 .summary-total {
   padding-top: 0.35rem;
   border-top: 1.5px dashed #18181b;
-  font-size: 1.05rem;
-  font-weight: 900;
-}
-
-.cart-subtotal-row {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  padding: 0.75rem 0.9rem;
-  background: #dcfce7;
-  border: 2px solid #18181b;
-  border-radius: 8px;
   font-size: 1.05rem;
   font-weight: 900;
 }
@@ -1418,24 +1476,6 @@ code {
   background: var(--gold);
 }
 
-.wallet-line {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 0.4rem;
-  color: #3f3f46;
-}
-
-.usdc-bal-pill {
-  background: #eff6ff;
-  color: #1d4ed8;
-  border: 1.5px solid #18181b;
-  border-radius: 4px;
-  padding: 0.06rem 0.4rem;
-  font-size: 0.74rem;
-  font-weight: 900;
-}
-
 .usdc-status-row {
   display: flex;
   align-items: center;
@@ -1463,22 +1503,6 @@ code {
 .usdc-status-tag.low {
   background: #fef3c7;
   color: #92400e;
-}
-
-.usdc-fund-btn {
-  background: #7c3aed;
-  color: #ffffff;
-  border: 1.5px solid #18181b;
-  border-radius: 4px;
-  padding: 0.2rem 0.55rem;
-  font-size: 0.74rem;
-  font-weight: 900;
-  cursor: pointer;
-  box-shadow: 2px 2px 0 #18181b;
-}
-
-.usdc-fund-btn:hover {
-  background: #6d28d9;
 }
 
 .pay-chain-row {
@@ -1846,6 +1870,7 @@ code {
 .shop-footer-links {
   display: flex;
   gap: 1rem;
+  flex-wrap: wrap;
 }
 
 .shop-footer-links a {
@@ -1900,7 +1925,8 @@ code {
     grid-template-columns: minmax(0, 1fr);
   }
 
-  .rec-grid {
+  .rec-grid,
+  .rec-grid.rec-grid-2 {
     grid-template-columns: minmax(0, 1fr);
   }
 
@@ -1924,5 +1950,14 @@ code {
 
   .form-2col {
     grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    transition-duration: 0.01ms !important;
+    animation-duration: 0.01ms !important;
   }
 }

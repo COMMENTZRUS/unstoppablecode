@@ -4,17 +4,38 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Shop — Unstoppable Code Merch ($69)</title>
-  <meta name="description" content="Official Unstoppable Code & AI Hollywood merch shop — vintage tees, crewnecks, dad hats, and 20-pack die-cut stickers. $69 each — guest checkout with Card or USDC." />
+  <meta name="description" content="Official Unstoppable Code &amp; AI Hollywood merch shop — vintage tees, crewnecks, dad hats, and 20-pack die-cut stickers. $69 each — guest checkout with Card or USDC." />
+  <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+  <link rel="canonical" href="https://unstoppablecode.com/shop/" />
+  <meta property="og:type" content="website" />
+  <meta property="og:site_name" content="Unstoppable Code" />
+  <meta property="og:title" content="Shop — Unstoppable Code Merch ($69)" />
+  <meta property="og:description" content="Official Unstoppable Code &amp; AI Hollywood merch — heavyweight tees, Champion crewnecks, hats &amp; 20-pack stickers. Guest checkout with Card or USDC." />
+  <meta property="og:url" content="https://unstoppablecode.com/shop/" />
+  <meta property="og:image" content="https://unstoppablecode.com/assets/shop/vintage-tee.jpg" />
+  <meta name="twitter:card" content="summary_large_image" />
+  <meta name="twitter:title" content="Shop — Unstoppable Code Merch ($69)" />
+  <meta name="twitter:description" content="Official Unstoppable Code &amp; AI Hollywood merch — guest checkout with Card or USDC." />
+  <meta name="twitter:image" content="https://unstoppablecode.com/assets/shop/vintage-tee.jpg" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Comic+Neue:wght@400;700&family=Comic+Relief:wght@400;700&display=swap" rel="stylesheet" />
-  <!-- Google tag (gtag.js) -->
+  <!-- Google tag (gtag.js) — scrub sensitive download tokens & session IDs before reporting -->
   <script async src="https://www.googletagmanager.com/gtag/js?id=G-H02ZJPGLG8"></script>
   <script>
     window.dataLayer = window.dataLayer || [];
     function gtag(){dataLayer.push(arguments);}
     gtag('js', new Date());
-    gtag('config', 'G-H02ZJPGLG8');
+    (function(){
+      var safeUrl = new URL(window.location.href);
+      safeUrl.searchParams.delete('token');
+      safeUrl.searchParams.delete('session_id');
+      safeUrl.hash = '';
+      gtag('config', 'G-H02ZJPGLG8', {
+        page_location: safeUrl.toString(),
+        page_path: safeUrl.pathname + safeUrl.search
+      });
+    })();
   </script>
   <script type="text/javascript">
     (function(c,l,a,r,i,t,y){
@@ -23,8 +44,8 @@
         y=l.getElementsByTagName(r)[0];y.parentNode.insertBefore(t,y);
     })(window, document, "clarity", "script", "zu7s86611j");
   </script>
-  <script type="module" crossorigin src="/shop/assets/index-2f41vM9_.js"></script>
-  <link rel="stylesheet" crossorigin href="/shop/assets/index-DCx_6ZRz.css">
+  <script type="module" crossorigin src="/shop/assets/index-CVhRtjaD.js"></script>
+  <link rel="stylesheet" crossorigin href="/shop/assets/index-DF_TOemA.css">
 </head>
 <body>
   <div id="root"></div>

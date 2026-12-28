@@ -5,10 +5,33 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Unstoppable Code — Crypto × AI Venture Studio</title>
   <meta name="description" content="Unstoppable Code is a Crypto × AI Venture Studio building TopNews Network, Panorama Protocol, Comment Protocol, streamy.rocks, RateMyVideo.xyz, RateMy.Music, and Fair Trade Data." />
+  <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+  <link rel="canonical" href="https://unstoppablecode.com/" />
+  <meta property="og:type" content="website" />
+  <meta property="og:site_name" content="Unstoppable Code" />
+  <meta property="og:title" content="Unstoppable Code — Crypto × AI Venture Studio" />
+  <meta property="og:description" content="Building the AI Hollywood stack: TopNews Network, Panorama Protocol, Comment Protocol, streamy.rocks, RateMyVideo, RateMy.Music, and Fair Trade Data." />
+  <meta property="og:url" content="https://unstoppablecode.com/" />
+  <meta property="og:image" content="https://unstoppablecode.com/assets/header-hero.jpg" />
+  <meta name="twitter:card" content="summary_large_image" />
+  <meta name="twitter:title" content="Unstoppable Code — Crypto × AI Venture Studio" />
+  <meta name="twitter:description" content="Building the AI Hollywood stack across Crypto × AI protocols, creator tools, merch &amp; e-books." />
+  <meta name="twitter:image" content="https://unstoppablecode.com/assets/header-hero.jpg" />
+  <script type="application/ld+json">
+    {
+      "@context": "https://schema.org",
+      "@type": "Organization",
+      "name": "Unstoppable Code",
+      "url": "https://unstoppablecode.com",
+      "logo": "https://unstoppablecode.com/favicon.svg",
+      "email": "hello@unstoppablecode.com",
+      "description": "Crypto x AI Venture Studio building TopNews Network, Panorama Protocol, Comment Protocol, streamy.rocks, RateMyVideo, RateMy.Music, and Fair Trade Data."
+    }
+  </script>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Comic+Neue:wght@400;700&family=Comic+Relief:wght@400;700&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="styles.css?v=24" />
+  <link rel="stylesheet" href="styles.css?v=25" />
   <!-- Google tag (gtag.js) -->
   <script async src="https://www.googletagmanager.com/gtag/js?id=G-H02ZJPGLG8"></script>
   <script>
@@ -26,11 +49,12 @@
   </script>
 </head>
 <body>
+  <a href="#main-content" class="skip-link">Skip to main content</a>
   <!-- Subtle Starfield Background Layer -->
   <div class="starfield" aria-hidden="true"></div>
 
   <!-- Sticky Top Navigation Bar -->
-  <nav class="top-nav" aria-label="Primary Navigation">
+  <nav class="top-nav" aria-label="Primary Navigation" inert>
     <div class="nav-inner">
       <a href="#top" class="brand-pill">
         <span class="brand-cube" aria-hidden="true">U</span>
@@ -46,13 +70,14 @@
         <a href="#ratemymusic">RateMyMusic</a>
         <a href="#fairtradedata">FairTradeData</a>
         <a href="/shop/" data-track-event="nav_shop_click">🛍️ Shop</a>
+        <a href="/ebooks/" data-track-event="nav_ebooks_click">📚 E-Books</a>
         <a href="#contact" class="cp-btn cp-btn-sm">
           <span class="cp-btn-badge" aria-hidden="true">✉</span>
           <span>Contact Us</span>
         </a>
       </div>
 
-      <button class="mobile-menu-btn" id="mobileMenuBtn" type="button" aria-label="Toggle navigation menu" aria-expanded="false">
+      <button class="mobile-menu-btn" id="mobileMenuBtn" type="button" aria-label="Toggle navigation menu" aria-expanded="false" aria-controls="navLinks">
         <span></span>
         <span></span>
         <span></span>
@@ -62,17 +87,22 @@
 
   <!-- HEADER HERO IMAGE -->
   <header id="top" class="header-hero">
+    <h1 class="sr-only">Unstoppable Code — Crypto × AI Venture Studio: AI Hollywood is the Next Frontier</h1>
     <div class="hero-image-shell">
       <picture>
-        <source media="(max-width: 768px)" srcset="assets/header-hero-mobile.jpg?v=2" />
+        <source media="(max-width: 768px)" srcset="assets/header-hero-mobile.jpg?v=3" />
         <img
-          src="assets/header-hero.jpg?v=4"
+          src="assets/header-hero.jpg?v=5"
           alt="Unstoppable Code — Crypto x AI Venture Studio. AI Hollywood is the Next Frontier."
           class="hero-img"
+          width="1344"
+          height="756"
+          fetchpriority="high"
+          decoding="async"
         />
       </picture>
       <!-- Transparent clickable hotspot matching the artwork's LET'S BUILD button -->
-      <a href="#topnews" class="hero-art-hotspot" aria-label="Let's Build — Jump to projects"></a>
+      <a href="#topnews" class="hero-art-hotspot" aria-label="Let's Build — Jump to projects" data-track-event="hero_lets_build_click"></a>
     </div>
 
     <!-- Project Jump Strip directly below the Header Hero -->
@@ -92,7 +122,7 @@
     </div>
   </header>
 
-  <main>
+  <main id="main-content">
     <!-- ============================================================
          SECTION 1: topnews.network
          ============================================================ -->
@@ -131,13 +161,13 @@
               <div class="tn-header">
                 <div class="tn-logo">↑Top News</div>
                 <div class="tn-tabs" role="tablist" aria-label="TopNews Categories">
-                  <button type="button" class="tn-tab active" data-tn-cat="crypto">Crypto</button>
-                  <button type="button" class="tn-tab" data-tn-cat="ai">AI</button>
-                  <button type="button" class="tn-tab" data-tn-cat="desci">DeSci</button>
+                  <button type="button" role="tab" aria-selected="true" aria-controls="tnFeed" class="tn-tab active" data-tn-cat="crypto">Crypto</button>
+                  <button type="button" role="tab" aria-selected="false" aria-controls="tnFeed" class="tn-tab" data-tn-cat="ai">AI</button>
+                  <button type="button" role="tab" aria-selected="false" aria-controls="tnFeed" class="tn-tab" data-tn-cat="desci">DeSci</button>
                 </div>
                 <span class="tn-pool-pill">$50,000 USDC Pool</span>
               </div>
-              <div class="tn-feed" id="tnFeed">
+              <div class="tn-feed" id="tnFeed" role="tabpanel" aria-live="polite">
                 <!-- Populated & interactive via script.js -->
               </div>
             </div>
@@ -606,7 +636,7 @@
                   <div class="direct-label">Studio Email</div>
                   <a href="mailto:hello@unstoppablecode.com" class="direct-value">hello@unstoppablecode.com</a>
                 </div>
-                <button type="button" class="copy-email-btn" id="copyEmailBtn">Copy</button>
+                <button type="button" class="copy-email-btn" id="copyEmailBtn" data-track-event="copy_email_click">Copy</button>
               </div>
             </div>
           </div>
@@ -614,22 +644,19 @@
           <form
             class="contact-form"
             id="contactForm"
-            action="https://formsubmit.co/hello@unstoppablecode.com"
-            data-form-endpoint=""
+            data-form-endpoint="https://unstoppablecode-printful-api.vercel.app/api/contact"
             method="POST"
             novalidate
           >
-            <input type="text" name="_honey" style="display:none" tabindex="-1" autocomplete="off" />
-            <input type="hidden" name="_template" value="table" />
-            <input type="hidden" name="_captcha" value="true" />
+            <input type="text" name="_honey" style="display:none" tabindex="-1" autocomplete="off" aria-hidden="true" />
             <div class="form-row">
               <label for="contactName">Your Name</label>
-              <input id="contactName" name="name" type="text" placeholder="Satoshi / Vitalik / You" required />
+              <input id="contactName" name="name" type="text" autocomplete="name" placeholder="Satoshi / Vitalik / You" required />
             </div>
 
             <div class="form-row">
               <label for="contactEmail">Your Email</label>
-              <input id="contactEmail" name="email" type="email" placeholder="you@domain.com" required />
+              <input id="contactEmail" name="email" type="email" autocomplete="email" placeholder="you@domain.com" required />
             </div>
 
             <div class="form-row">
@@ -643,6 +670,9 @@
                 <option value="ratemyvideo.xyz">ratemyvideo.xyz</option>
                 <option value="ratemy.music">ratemy.music</option>
                 <option value="fairtradedata.org">fairtradedata.org</option>
+                <option value="Living History App">Living History App</option>
+                <option value="Unstoppable Shop / E-Books">Unstoppable Shop / E-Books</option>
+                <option value="OG NFT Collection">OG NFT Collection</option>
                 <option value="Venture Partnership">Venture / Partnership</option>
               </select>
             </div>
@@ -746,6 +776,7 @@
               target="_blank"
               rel="noopener noreferrer"
               class="extension-alt-link"
+              data-track-event="extension_all_downloads_click"
             >
               View all downloads on commentprotocol.com →
             </a>
@@ -794,6 +825,7 @@
               target="_blank"
               rel="noopener noreferrer"
               class="extension-alt-link"
+              data-track-event="og_nft_terms_click"
             >
               OG69 Terms &amp; Collector Details →
             </a>
@@ -891,15 +923,19 @@
     <section id="bottom-hero" class="bottom-hero-section" aria-label="Unstoppable Code Closing Banner">
       <div class="bottom-hero-shell">
         <picture>
-          <source media="(max-width: 768px)" srcset="assets/bottom-hero-mobile.jpg?v=3" />
+          <source media="(max-width: 768px)" srcset="assets/bottom-hero-mobile.jpg?v=4" />
           <img
-            src="assets/bottom-hero.jpg?v=5"
+            src="assets/bottom-hero.jpg?v=6"
             alt="Unstoppable Code — Crypto x AI Venture Studio. Long Live AI Hollywood."
             class="bottom-hero-img"
+            width="1152"
+            height="864"
+            loading="lazy"
+            decoding="async"
           />
         </picture>
         <!-- Transparent clickable hotspot matching the footer artwork's LET'S BUILD button -->
-        <a href="#contact" class="bottom-hero-hotspot" aria-label="Let's Build — Jump to Contact Us"></a>
+        <a href="#contact" class="bottom-hero-hotspot" aria-label="Let's Build — Jump to Contact Us" data-track-event="bottom_hero_lets_build_click"></a>
       </div>
     </section>
   </main>
@@ -911,13 +947,13 @@
         <strong>UNSTOPPABLE CODE</strong> — Crypto × AI Venture Studio
       </div>
       <div class="footer-links">
-        <a href="https://topnews.network" target="_blank" rel="noopener noreferrer">topnews.network</a>
-        <a href="https://panoramaprotocol.com" target="_blank" rel="noopener noreferrer">panoramaprotocol.com</a>
-        <a href="https://commentprotocol.com" target="_blank" rel="noopener noreferrer">commentprotocol.com</a>
-        <a href="https://streamy.rocks" target="_blank" rel="noopener noreferrer">streamy.rocks</a>
-        <a href="https://ratemyvideo.xyz" target="_blank" rel="noopener noreferrer">ratemyvideo.xyz</a>
-        <a href="https://ratemy.music" target="_blank" rel="noopener noreferrer">ratemy.music</a>
-        <a href="https://fairtradedata.org" target="_blank" rel="noopener noreferrer">fairtradedata.org</a>
+        <a href="https://topnews.network" target="_blank" rel="noopener noreferrer" data-track-event="footer_topnews_click">topnews.network</a>
+        <a href="https://panoramaprotocol.com" target="_blank" rel="noopener noreferrer" data-track-event="footer_panorama_click">panoramaprotocol.com</a>
+        <a href="https://commentprotocol.com" target="_blank" rel="noopener noreferrer" data-track-event="footer_comment_click">commentprotocol.com</a>
+        <a href="https://streamy.rocks" target="_blank" rel="noopener noreferrer" data-track-event="footer_streamy_click">streamy.rocks</a>
+        <a href="https://ratemyvideo.xyz" target="_blank" rel="noopener noreferrer" data-track-event="footer_ratemyvideo_click">ratemyvideo.xyz</a>
+        <a href="https://ratemy.music" target="_blank" rel="noopener noreferrer" data-track-event="footer_ratemymusic_click">ratemy.music</a>
+        <a href="https://fairtradedata.org" target="_blank" rel="noopener noreferrer" data-track-event="footer_fairtradedata_click">fairtradedata.org</a>
         <a href="/shop/" data-track-event="footer_shop_click">Unstoppable Shop</a>
         <a href="/ebooks/" data-track-event="footer_ebooks_click">E-Books</a>
       </div>
@@ -944,6 +980,6 @@
     </div>
   </footer>
 
-  <script src="script.js?v=8"></script>
+  <script src="script.js?v=9"></script>
 </body>
 </html>

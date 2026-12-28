@@ -3,11 +3,35 @@
 // ============================================================================
 
 document.addEventListener("DOMContentLoaded", () => {
-  // 0. Scroll-Reveal Sticky Top Navigation
+  const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
+
+  // Helper: GA4 + Microsoft Clarity CTA & interaction tracking
+  const trackCtaEvent = (eventName, label, href) => {
+    if (typeof window.gtag === "function") {
+      window.gtag("event", eventName, {
+        event_category: "cta_click",
+        event_label: label,
+        link_url: href || "",
+        transport_type: "beacon",
+      });
+    }
+    if (typeof window.clarity === "function") {
+      window.clarity("event", eventName);
+    }
+  };
+
+  // 0. Scroll-Reveal Sticky Top Navigation (with inert + Escape/outside-click)
   const topNav = document.querySelector(".top-nav");
   const heroShell = document.querySelector(".hero-image-shell");
   const mobileBtn = document.getElementById("mobileMenuBtn");
   const navLinks = document.getElementById("navLinks");
+
+  const closeMobileMenu = () => {
+    if (navLinks && mobileBtn) {
+      navLinks.classList.remove("open");
+      mobileBtn.setAttribute("aria-expanded", "false");
+    }
+  };
 
   if (topNav) {
     const updateNavVisibility = () => {
@@ -16,10 +40,10 @@ document.addEventListener("DOMContentLoaded", () => {
         : 240;
       const shouldShow = window.scrollY > heroThreshold;
       topNav.classList.toggle("is-visible", shouldShow);
+      topNav.inert = !shouldShow;
 
-      if (!shouldShow && navLinks && mobileBtn) {
-        navLinks.classList.remove("open");
-        mobileBtn.setAttribute("aria-expanded", "false");
+      if (!shouldShow) {
+        closeMobileMenu();
       }
     };
 
@@ -28,22 +52,39 @@ document.addEventListener("DOMContentLoaded", () => {
     updateNavVisibility();
   }
 
-  // 1. Mobile Navigation Toggle
+  // 1. Mobile Navigation Toggle (click, Escape key, click outside)
   if (mobileBtn && navLinks) {
-    mobileBtn.addEventListener("click", () => {
+    mobileBtn.addEventListener("click", (e) => {
+      e.stopPropagation();
       const isOpen = navLinks.classList.toggle("open");
       mobileBtn.setAttribute("aria-expanded", String(isOpen));
     });
 
     navLinks.querySelectorAll("a").forEach((link) => {
       link.addEventListener("click", () => {
-        navLinks.classList.remove("open");
-        mobileBtn.setAttribute("aria-expanded", "false");
+        closeMobileMenu();
       });
+    });
+
+    document.addEventListener("keydown", (e) => {
+      if (e.key === "Escape" && navLinks.classList.contains("open")) {
+        closeMobileMenu();
+        mobileBtn.focus();
+      }
+    });
+
+    document.addEventListener("click", (e) => {
+      if (
+        navLinks.classList.contains("open") &&
+        topNav &&
+        !topNav.contains(e.target)
+      ) {
+        closeMobileMenu();
+      }
     });
   }
 
-  // 2. Interactive TopNews Mini-Feed Preview (Section 1)
+  // 2. Interactive TopNews Mini-Feed Preview (Section 1 — accessible ARIA + focus retention)
   const tnFeed = document.getElementById("tnFeed");
   const tnTabs = document.querySelectorAll(".tn-tab");
 
@@ -67,7 +108,7 @@ document.addEventListener("DOMContentLoaded", () => {
 
   const votedIds = new Set();
 
-  function renderTopNews(category) {
+  function renderTopNews(category, focusStoryId) {
     if (!tnFeed) return;
     const items = tnStories[category] || tnStories.crypto;
     tnFeed.innerHTML = items
@@ -76,8 +117,8 @@ document.addEventListener("DOMContentLoaded", () => {
         const count = item.votes + (isVoted ? 1 : 0);
         return `
           <div class="tn-item">
-            <button type="button" class="tn-upvote ${isVoted ? "voted" : ""}" data-story-id="${item.id}" aria-label="Upvote story">
-              <span>▲</span>
+            <button type="button" class="tn-upvote ${isVoted ? "voted" : ""}" data-story-id="${item.id}" aria-pressed="${isVoted}" aria-label="${isVoted ? "Remove upvote from" : "Upvote"} ${item.title}">
+              <span aria-hidden="true">▲</span>
               <span>${count}</span>
             </button>
             <div>
@@ -98,15 +139,24 @@ document.addEventListener("DOMContentLoaded", () => {
         } else {
           votedIds.add(id);
         }
-        renderTopNews(category);
+        renderTopNews(category, id);
       });
     });
+
+    if (focusStoryId) {
+      const refocusBtn = tnFeed.querySelector(`.tn-upvote[data-story-id="${focusStoryId}"]`);
+      if (refocusBtn) refocusBtn.focus();
+    }
   }
 
   tnTabs.forEach((tab) => {
     tab.addEventListener("click", () => {
-      tnTabs.forEach((t) => t.classList.remove("active"));
+      tnTabs.forEach((t) => {
+        t.classList.remove("active");
+        t.setAttribute("aria-selected", "false");
+      });
       tab.classList.add("active");
+      tab.setAttribute("aria-selected", "true");
       const cat = tab.getAttribute("data-tn-cat") || "crypto";
       renderTopNews(cat);
     });
@@ -114,63 +164,104 @@ document.addEventListener("DOMContentLoaded", () => {
 
   renderTopNews("crypto");
 
-  // 3. Pre-select Project in Contact Form when clicking "Explore Streamy"
-  const projectSelect = document.getElementById("contactProject");
-  document.querySelectorAll(".js-select-project").forEach((trigger) => {
-    trigger.addEventListener("click", () => {
-      const proj = trigger.getAttribute("data-project");
-      if (projectSelect && proj) {
-        projectSelect.value = proj;
-      }
-    });
-  });
-
-  // 4. Copy Studio Email Button
+  // 3. Copy Studio Email Button (with fallback copy + clean reset)
   const copyEmailBtn = document.getElementById("copyEmailBtn");
   if (copyEmailBtn) {
     copyEmailBtn.addEventListener("click", async () => {
       const email = "hello@unstoppablecode.com";
+      let copied = false;
       try {
-        await navigator.clipboard.writeText(email);
-        copyEmailBtn.textContent = "Copied ✓";
-        setTimeout(() => {
-          copyEmailBtn.textContent = "Copy";
-        }, 1800);
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+          await navigator.clipboard.writeText(email);
+          copied = true;
+        }
       } catch {
-        copyEmailBtn.textContent = email;
+        copied = false;
       }
+
+      if (!copied) {
+        try {
+          const temp = document.createElement("textarea");
+          temp.value = email;
+          temp.setAttribute("readonly", "");
+          temp.style.position = "fixed";
+          temp.style.opacity = "0";
+          document.body.appendChild(temp);
+          temp.select();
+          copied = document.execCommand("copy");
+          document.body.removeChild(temp);
+        } catch {
+          copied = false;
+        }
+      }
+
+      copyEmailBtn.textContent = copied ? "Copied ✓" : "Copy Email";
+      setTimeout(() => {
+        copyEmailBtn.textContent = "Copy";
+      }, 2000);
     });
   }
 
-  // 5. Contact Form Handling (Uses protected form endpoint with CAPTCHA enabled, falling back to studio mailto)
+  // 4. Contact Form Handling (submits directly to hardened /api/contact endpoint)
   const contactForm = document.getElementById("contactForm");
   const formFeedback = document.getElementById("formFeedback");
 
   if (contactForm && formFeedback) {
     contactForm.addEventListener("submit", async (e) => {
       e.preventDefault();
-      const name = document.getElementById("contactName").value.trim();
-      const email = document.getElementById("contactEmail").value.trim();
-      const project = document.getElementById("contactProject").value;
-      const message = document.getElementById("contactMessage").value.trim();
+      const nameInput = document.getElementById("contactName");
+      const emailInput = document.getElementById("contactEmail");
+      const projectSelect = document.getElementById("contactProject");
+      const messageInput = document.getElementById("contactMessage");
+      const honeyInput = contactForm.querySelector('input[name="_honey"]');
+
+      const name = nameInput.value.trim();
+      const email = emailInput.value.trim();
+      const project = projectSelect.value;
+      const message = messageInput.value.trim();
+      const honey = honeyInput ? honeyInput.value.trim() : "";
+
       const submitBtn = contactForm.querySelector('button[type="submit"]');
       const submitLabel = submitBtn ? submitBtn.querySelector("span:last-child") : null;
 
-      if (!name || !email || !message) {
-        formFeedback.textContent = "Please fill in your name, email, and message!";
+      [nameInput, emailInput, messageInput].forEach((el) => el.removeAttribute("aria-invalid"));
+
+      // Silently accept honeypot-filled bot submissions
+      if (honey) {
+        formFeedback.textContent = "Thanks! Your message has been received.";
+        formFeedback.className = "form-feedback";
+        contactForm.reset();
+        return;
+      }
+
+      if (!name) {
+        nameInput.setAttribute("aria-invalid", "true");
+        nameInput.focus();
+        formFeedback.textContent = "Please enter your name.";
         formFeedback.className = "form-feedback error";
         return;
       }
 
-      const subjectText = `[Unstoppable Code — ${project}] Message from ${name}`;
-      const configuredEndpoint = (contactForm.getAttribute("data-form-endpoint") || "").trim();
+      if (!EMAIL_RE.test(email)) {
+        emailInput.setAttribute("aria-invalid", "true");
+        emailInput.focus();
+        formFeedback.textContent = "Please enter a valid email address.";
+        formFeedback.className = "form-feedback error";
+        return;
+      }
 
+      if (message.length < 5) {
+        messageInput.setAttribute("aria-invalid", "true");
+        messageInput.focus();
+        formFeedback.textContent = "Please enter a short message (at least 5 characters).";
+        formFeedback.className = "form-feedback error";
+        return;
+      }
+
+      const configuredEndpoint = (contactForm.getAttribute("data-form-endpoint") || "").trim();
       if (!configuredEndpoint) {
-        formFeedback.textContent = "Opening your mail client to send to hello@unstoppablecode.com...";
-        formFeedback.className = "form-feedback";
-        const subject = encodeURIComponent(subjectText);
-        const body = encodeURIComponent(`Name: ${name}\nEmail: ${email}\nProject: ${project}\n\n${message}`);
-        window.location.href = `mailto:hello@unstoppablecode.com?subject=${subject}&body=${body}`;
+        formFeedback.textContent = "Contact service unavailable — please email hello@unstoppablecode.com directly.";
+        formFeedback.className = "form-feedback error";
         return;
       }
 
@@ -186,33 +277,31 @@ document.addEventListener("DOMContentLoaded", () => {
             "Content-Type": "application/json",
             Accept: "application/json",
           },
+          signal: AbortSignal.timeout(8_000),
           body: JSON.stringify({
             name,
             email,
             project,
             message,
-            _subject: subjectText,
-            _replyto: email,
-            _template: "table",
-            _captcha: "true",
+            _honey: honey,
           }),
         });
 
-        if (!res.ok) throw new Error(`HTTP ${res.status}`);
-        const data = await res.json();
-        if (data.success === "false" || data.success === false) {
-          throw new Error(data.message || "Form submission failed");
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok || !data.ok) {
+          throw new Error(data.error || `Request failed (HTTP ${res.status})`);
         }
 
+        trackCtaEvent("contact_form_submit", project, configuredEndpoint);
         formFeedback.textContent = `Thanks, ${name}! Your message for ${project} has been sent.`;
         formFeedback.className = "form-feedback";
         contactForm.reset();
-      } catch {
-        formFeedback.textContent = "Opening your mail client to send to hello@unstoppablecode.com...";
-        formFeedback.className = "form-feedback";
-        const subject = encodeURIComponent(subjectText);
-        const body = encodeURIComponent(`Name: ${name}\nEmail: ${email}\nProject: ${project}\n\n${message}`);
-        window.location.href = `mailto:hello@unstoppablecode.com?subject=${subject}&body=${body}`;
+      } catch (err) {
+        formFeedback.textContent =
+          err instanceof Error && err.message && !err.message.startsWith("Request failed")
+            ? err.message
+            : "Couldn't send right now — please email hello@unstoppablecode.com directly.";
+        formFeedback.className = "form-feedback error";
       } finally {
         if (submitBtn) submitBtn.disabled = false;
         if (submitLabel) submitLabel.textContent = "Send Message";
@@ -220,27 +309,13 @@ document.addEventListener("DOMContentLoaded", () => {
     });
   }
 
-  // 6. Named CTA Button Click Tracking (GA4 + Microsoft Clarity)
-  const trackCtaEvent = (eventName, label, href) => {
-    if (typeof window.gtag === "function") {
-      window.gtag("event", eventName, {
-        event_category: "cta_click",
-        event_label: label,
-        link_url: href,
-        transport_type: "beacon",
-      });
-    }
-    if (typeof window.clarity === "function") {
-      window.clarity("event", eventName);
-    }
-  };
-
-  document.querySelectorAll("a[data-track-event]").forEach((link) => {
-    link.addEventListener("click", () => {
-      const eventName = link.getAttribute("data-track-event");
+  // 5. Named CTA & Button Click Tracking (GA4 + Microsoft Clarity)
+  document.querySelectorAll("[data-track-event]").forEach((el) => {
+    el.addEventListener("click", () => {
+      const eventName = el.getAttribute("data-track-event");
       if (!eventName) return;
-      const label = (link.getAttribute("aria-label") || link.textContent || "").trim();
-      const href = link.getAttribute("href") || "";
+      const label = (el.getAttribute("aria-label") || el.textContent || "").trim();
+      const href = el.getAttribute("href") || "";
       trackCtaEvent(eventName, label, href);
     });
   });

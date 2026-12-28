@@ -1,0 +1,6 @@
+User-agent: *
+Allow: /
+Disallow: /shop/?download=1
+Disallow: /ebooks/?download=1
+
+Sitemap: https://unstoppablecode.com/sitemap.xml

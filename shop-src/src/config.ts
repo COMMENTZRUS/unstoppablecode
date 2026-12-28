@@ -1,6 +1,4 @@
-export const PRIVY_APP_ID = "cmxu9w6nn00m10hl6a009w9zh";
-
-export const ORDER_NOTIFICATION_EMAIL = "llccmnt@gmail.com";
+export const SUPPORT_EMAIL = "hello@unstoppablecode.com";
 
 /**
  * Serverless Printful API bridge (Printful API token is stored securely in Vercel env secrets).
@@ -197,32 +195,33 @@ export const PRODUCTS: Product[] = [
   {
     id: "ai-hollywood-crewneck-black",
     sku: "AIH-CRW-BLK",
-    category: "Apparel • Heavyweight Fleece",
+    category: "Apparel • Champion Heavyweight Fleece",
     edition: "AI Hollywood Capsule • Drop #01",
     name: '"LONG LIVE AI HOLLYWOOD" Crewneck — Black',
-    tagline: "Jet-black 400 GSM studio fleece with high-contrast white 'LONG LIVE AI HOLLYWOOD' vintage block lettering.",
+    tagline: "Jet-black Champion heavyweight studio fleece with high-contrast white 'LONG LIVE AI HOLLYWOOD' vintage block lettering.",
     badge: "CREWNECK • BLACK",
-    badgeColor: "#ec4899",
+    badgeColor: "#be185d",
     shadowColor: "#f472b6",
     priceUsd: 69,
     image: "/assets/shop/long-live-ai-hollywood-black.jpg",
     description:
-      "Heavyweight jet-black studio fleece crewneck with high-contrast white 'LONG LIVE AI HOLLYWOOD' vintage block lettering.",
+      "Heavyweight jet-black Champion studio fleece crewneck with high-contrast white 'LONG LIVE AI HOLLYWOOD' vintage block lettering.",
     longDescription: [
-      'The dark-mode uniform for the AI Hollywood stack. Cut from the exact same ultra-thick 400 GSM brushed studio fleece as our white edition, finished in deep jet-black with punchy optic-white chest lettering that pops on camera and on the street.',
-      "Engineered with double-needle stitched seams, heavy ribbed trims, and a relaxed drop-shoulder drape so it layers effortlessly over a tee or stands on its own.",
+      'The dark-mode uniform for the AI Hollywood stack. Printed on an authentic jet-black Champion S149 heavyweight fleece crewneck with punchy optic-white chest lettering that pops on camera and on the street.',
+      "Engineered with double-needle stitched seams, heavy ribbed trims, and a structured athletic drape so it layers effortlessly over a tee or stands on its own.",
     ],
     highlights: [
-      "Heavyweight 400 GSM brushed fleece — warm, structured, and cloud-soft",
+      "Authentic Champion S149 heavyweight black crewneck fleece — warm, structured, and durable",
       "Deep jet-black dye paired with crisp optic-white vintage block print",
       "Reinforced double-needle stitching at shoulders, armholes, neck, and hem",
-      "Relaxed drop-shoulder silhouette made for everyday studio rotation",
+      "Classic athletic silhouette made for everyday studio rotation",
       "Available in unisex sizes S through XXL",
     ],
     specs: [
-      { label: "Material", value: "80% Ring-Spun Cotton / 20% Recycled Poly (400 GSM)" },
+      { label: "Blank", value: "Champion S149 Heavyweight Crewneck" },
+      { label: "Material", value: "82% Cotton / 18% Polyester Heavyweight Fleece" },
       { label: "Colorway", value: "Jet Black / Optic White Ink" },
-      { label: "Fit", value: "Structured Drop-Shoulder Crewneck" },
+      { label: "Fit", value: "Classic Athletic Crewneck Fit" },
       { label: "Print", value: "Oversized retro block front typography" },
       { label: "Care", value: "Machine wash cold inside-out; tumble dry low" },
       { label: "SKU", value: "AIH-CRW-BLK" },
@@ -288,7 +287,7 @@ export const PRODUCTS: Product[] = [
     name: '"NOT TODAY DOOMER" Washed Dad Hat',
     tagline: "Garment-washed unstructured cotton twill cap with raised white embroidery and antique brass buckle.",
     badge: "EMBROIDERED CAP",
-    badgeColor: "#f97316",
+    badgeColor: "#c2410c",
     shadowColor: "#facc15",
     priceUsd: 69,
     image: "/assets/shop/not-today-doomer-hat.jpg?v=2",
@@ -330,7 +329,7 @@ export const PRODUCTS: Product[] = [
     name: '"LONG LIVE AI HOLLYWOOD" Trucker Hat',
     tagline: "Classic black-and-white Otto Cap 39-165 foam trucker hat with bold retro 'LONG LIVE AI HOLLYWOOD' front crown artwork.",
     badge: "TRUCKER HAT",
-    badgeColor: "#0ea5e9",
+    badgeColor: "#0369a1",
     shadowColor: "#38bdf8",
     priceUsd: 69,
     image: "/assets/shop/ai-hollywood-trucker-hat.png",
@@ -372,7 +371,7 @@ export const PRODUCTS: Product[] = [
     name: '"NOT TODAY DOOMER" Die-Cut Stickers (20 Pack)',
     tagline: "20 thick weatherproof 4\"×4\" die-cut vinyl stickers — enough for your laptop, crew, studio gear, and street drops.",
     badge: "20 PACK",
-    badgeColor: "#00c758",
+    badgeColor: "#047857",
     shadowColor: "#00c758",
     priceUsd: 69,
     image: "/assets/shop/not-today-doomer-stickers.jpg",
@@ -414,7 +413,7 @@ export const PRODUCTS: Product[] = [
     name: '"LONG LIVE AI HOLLYWOOD" Die-Cut Stickers (20 Pack)',
     tagline: '20 thick weatherproof 5"×5" satin die-cut vinyl stickers — bold retro white-on-black AI Hollywood typography.',
     badge: "20 PACK",
-    badgeColor: "#8b5cf6",
+    badgeColor: "#6d28d9",
     shadowColor: "#a855f7",
     priceUsd: 69,
     image: "/assets/shop/ai-hollywood-stickers.png",
@@ -457,7 +456,7 @@ export const PRODUCTS: Product[] = [
     tagline:
       "The Crypto Kid's Guide to Battling Debt Slavery and Centralized Control — by UNSTOPPABLE CODE.",
     badge: "AMAZON KINDLE",
-    badgeColor: "#f59e0b",
+    badgeColor: "#b45309",
     shadowColor: "#38bdf8",
     priceUsd: 100,
     image: "/assets/shop/crooked-boomers.jpg",
@@ -549,7 +548,7 @@ export const PRODUCTS: Product[] = [
     tagline:
       "How Boundless Boomer Greed and a Rigged Legal System Led to the FTX Collapse — 111-page instant DRM-free PDF download.",
     badge: "INSTANT PDF",
-    badgeColor: "#10b981",
+    badgeColor: "#047857",
     shadowColor: "#facc15",
     priceUsd: 69,
     image: "/assets/shop/infinite-greed-ebook.jpg",

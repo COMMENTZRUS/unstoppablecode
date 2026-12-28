@@ -2,13 +2,13 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from "react"
 import {
   EBOOK_PRODUCTS,
   MERCH_PRODUCTS,
-  ORDER_NOTIFICATION_EMAIL,
   PRINTFUL_API_BASE,
   PRODUCTS,
   PROMO_CODES,
   SHIPPING_COUNTRIES,
   SHIPPING_INTL_USD,
   SHIPPING_US_USD,
+  SUPPORT_EMAIL,
   TREASURY_WALLET_EVM,
   TREASURY_WALLET_SOLANA,
   getProductById,
@@ -19,10 +19,12 @@ import {
 import {
   connectEvmWallet,
   connectSolanaWallet,
+  disconnectSolanaWallet,
   fetchEvmUsdcBalance,
   fetchSolanaUsdcBalance,
   payEvmUsdc,
   paySolanaUsdc,
+  subscribeWalletEvents,
   type EvmChainChoice,
 } from "./usdcPay";
 
@@ -56,13 +58,28 @@ type WalletChain = "solana" | "base" | "ethereum";
 type DetailTab = "description" | "specs" | "shipping";
 type StoreSection = "shop" | "ebooks";
 
+const CART_STORAGE_KEY = "uc_shop_cart_v1";
+const PROMO_STORAGE_KEY = "uc_shop_promo_v1";
+const PENDING_TX_STORAGE_KEY = "uc_pending_usdc_tx_v1";
+const DOWNLOAD_TOKEN_STORAGE_KEY = "uc_dl_token_v1";
+const MAX_ITEM_QTY = 20;
+
+interface PendingUsdcTx {
+  txHash: string;
+  chain: WalletChain;
+  orderId: string;
+  cartSignature: string;
+}
+
 function readStoreSectionFromUrl(): StoreSection {
   try {
     if (window.location.pathname.toLowerCase().startsWith("/ebooks")) {
       return "ebooks";
     }
     const params = new URLSearchParams(window.location.search);
-    if (params.get("view") === "ebooks") return "ebooks";
+    if (params.get("view") === "ebooks" || params.get("download") === "1") {
+      return "ebooks";
+    }
     const prod = getProductById(params.get("product"));
     if (prod?.isBook) return "ebooks";
   } catch {
@@ -100,14 +117,28 @@ interface DownloadQuery {
   orderId?: string;
 }
 
-const CART_STORAGE_KEY = "uc_shop_cart_v1";
+function readTokenFromHash(): string | undefined {
+  try {
+    const hash = window.location.hash.replace(/^#/, "");
+    if (!hash) return undefined;
+    const hashParams = new URLSearchParams(hash);
+    const t = hashParams.get("token");
+    return t || undefined;
+  } catch {
+    return undefined;
+  }
+}
 
 function readDownloadQueryFromUrl(): DownloadQuery | null {
   try {
     const params = new URLSearchParams(window.location.search);
     if (params.get("download") !== "1") return null;
     const sessionId = params.get("session_id") || undefined;
-    const token = params.get("token") || undefined;
+    let token = readTokenFromHash() || params.get("token") || undefined;
+    if (!token && !sessionId) {
+      const saved = window.localStorage.getItem(DOWNLOAD_TOKEN_STORAGE_KEY);
+      if (saved) token = saved;
+    }
     const orderId = params.get("order_id") || undefined;
     return { sessionId, token, orderId };
   } catch {
@@ -145,17 +176,56 @@ function loadSavedCart(): CartItem[] {
       const product = getProductById(entry.productId);
       if (!product || !entry.qty || entry.qty < 1) continue;
       const option = product.options.includes(entry.option) ? entry.option : product.options[0];
+      const maxForProduct = product.isDigital ? 1 : MAX_ITEM_QTY;
       hydrated.push({
         key: `${product.id}__${option}`,
         product,
         option,
-        qty: Math.min(99, Math.floor(entry.qty)),
+        qty: Math.min(maxForProduct, Math.floor(entry.qty)),
       });
     }
     return hydrated;
   } catch {
     return [];
   }
+}
+
+function loadSavedPromo(): PromoCodeConfig | null {
+  try {
+    const fromQuery = new URLSearchParams(window.location.search).get("promo")?.trim().toUpperCase();
+    if (fromQuery && Object.prototype.hasOwnProperty.call(PROMO_CODES, fromQuery)) {
+      return PROMO_CODES[fromQuery];
+    }
+    const saved = window.localStorage.getItem(PROMO_STORAGE_KEY)?.trim().toUpperCase();
+    if (saved && Object.prototype.hasOwnProperty.call(PROMO_CODES, saved)) {
+      return PROMO_CODES[saved];
+    }
+  } catch {
+    // ignore storage errors
+  }
+  return null;
+}
+
+function loadPendingUsdcTx(): PendingUsdcTx | null {
+  try {
+    const raw = window.sessionStorage.getItem(PENDING_TX_STORAGE_KEY);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw) as Partial<PendingUsdcTx>;
+    if (parsed.txHash && parsed.chain && parsed.orderId && parsed.cartSignature) {
+      return parsed as PendingUsdcTx;
+    }
+  } catch {
+    // ignore storage errors
+  }
+  return null;
+}
+
+function buildCartSignature(cart: CartItem[], country: string, promoCode?: string): string {
+  const itemsSig = cart
+    .map((i) => `${i.product.id}:${i.option}:${i.qty}`)
+    .sort()
+    .join("|");
+  return `${itemsSig}__${country.toUpperCase()}__${promoCode || ""}`;
 }
 
 function toGaItem(product: Product, variant?: string, quantity = 1) {
@@ -188,10 +258,14 @@ function trackVirtualPageView(title: string) {
     gtag?: (cmd: string, name: string, data?: Record<string, unknown>) => void;
   };
   if (typeof w.gtag === "function") {
+    const safeUrl = new URL(window.location.href);
+    safeUrl.searchParams.delete("token");
+    safeUrl.searchParams.delete("session_id");
+    safeUrl.hash = "";
     w.gtag("event", "page_view", {
       page_title: title,
-      page_location: window.location.href,
-      page_path: `${window.location.pathname}${window.location.search}`,
+      page_location: safeUrl.toString(),
+      page_path: `${safeUrl.pathname}${safeUrl.search}`,
     });
   }
 }
@@ -244,15 +318,12 @@ export default function App() {
 
   const [submitting, setSubmitting] = useState(false);
   const [statusError, setStatusError] = useState<string | null>(null);
+  const [cartNotice, setCartNotice] = useState<string | null>(null);
+  const [downloadRetryNonce, setDownloadRetryNonce] = useState(0);
+  const [copiedDlLink, setCopiedDlLink] = useState(false);
+  const [pendingUsdcTx, setPendingUsdcTx] = useState<PendingUsdcTx | null>(() => loadPendingUsdcTx());
   const [promoInput, setPromoInput] = useState("");
-  const [appliedPromo, setAppliedPromo] = useState<PromoCodeConfig | null>(() => {
-    try {
-      const code = new URLSearchParams(window.location.search).get("promo")?.trim().toUpperCase();
-      return code && PROMO_CODES[code] ? PROMO_CODES[code] : null;
-    } catch {
-      return null;
-    }
-  });
+  const [appliedPromo, setAppliedPromo] = useState<PromoCodeConfig | null>(() => loadSavedPromo());
   const [promoError, setPromoError] = useState<string | null>(null);
   const [orderSuccess, setOrderSuccess] = useState<{
     orderId: string;
@@ -261,7 +332,7 @@ export default function App() {
     totalUsd: number;
     txHash?: string;
     promoCode?: string;
-    mode: "card_stripe" | "card_order" | "wallet_usdc" | "wallet_reserved" | "promo_free";
+    mode: "card_stripe" | "wallet_usdc" | "promo_free";
   } | null>(null);
 
   const activeProduct = useMemo(() => getProductById(activeProductId), [activeProductId]);
@@ -270,25 +341,47 @@ export default function App() {
     [activeProduct],
   );
 
-  // Detect return from hosted Stripe Checkout (?order_success=1&order_id=...)
+  // Detect return from hosted Stripe Checkout (?order_success=1 or ?canceled=1)
   useEffect(() => {
     try {
       const params = new URLSearchParams(window.location.search);
       if (params.get("order_success") === "1") {
         const oid = params.get("order_id") || `UC-${Date.now().toString(36).toUpperCase()}`;
-        const totalParam = Number(params.get("total") || "69");
+        const rawTotal = params.get("total");
+        const totalParam = rawTotal !== null ? Number(rawTotal) : 69;
+        const safeTotal = Number.isFinite(totalParam) && totalParam >= 0 ? totalParam : 69;
         setOrderSuccess({
           orderId: oid,
-          totalUsd: Number.isFinite(totalParam) && totalParam > 0 ? totalParam : 69,
+          totalUsd: safeTotal,
           mode: "card_stripe",
         });
         setCart([]);
+        setAppliedPromo(null);
+        setCartNotice(null);
         setCartOpen(true);
+
+        const dedupKey = `uc_tracked_order_${oid}`;
+        if (!window.sessionStorage.getItem(dedupKey)) {
+          window.sessionStorage.setItem(dedupKey, "1");
+          trackShopEvent("purchase", {
+            transaction_id: oid,
+            value: safeTotal,
+            currency: "USD",
+            payment_type: "card_stripe",
+          });
+        }
+
         const cleanUrl = new URL(window.location.href);
         cleanUrl.searchParams.delete("order_success");
         cleanUrl.searchParams.delete("order_id");
         cleanUrl.searchParams.delete("total");
         cleanUrl.searchParams.delete("session_id");
+        window.history.replaceState({}, "", cleanUrl.toString());
+      } else if (params.get("canceled") === "1") {
+        setCartNotice("Checkout was canceled — your cart is still saved below whenever you're ready.");
+        setCartOpen(true);
+        const cleanUrl = new URL(window.location.href);
+        cleanUrl.searchParams.delete("canceled");
         window.history.replaceState({}, "", cleanUrl.toString());
       }
     } catch {
@@ -309,6 +402,45 @@ export default function App() {
       // ignore storage errors
     }
   }, [cart]);
+
+  // Persist applied promo code across reloads
+  useEffect(() => {
+    try {
+      if (appliedPromo) {
+        window.localStorage.setItem(PROMO_STORAGE_KEY, appliedPromo.code);
+      } else {
+        window.localStorage.removeItem(PROMO_STORAGE_KEY);
+      }
+    } catch {
+      // ignore storage errors
+    }
+  }, [appliedPromo]);
+
+  // Persist pending USDC tx in sessionStorage to prevent double-charge on transient API failure
+  useEffect(() => {
+    try {
+      if (pendingUsdcTx) {
+        window.sessionStorage.setItem(PENDING_TX_STORAGE_KEY, JSON.stringify(pendingUsdcTx));
+      } else {
+        window.sessionStorage.removeItem(PENDING_TX_STORAGE_KEY);
+      }
+    } catch {
+      // ignore storage errors
+    }
+  }, [pendingUsdcTx]);
+
+  // Escape-key handler for lightbox & cart drawer dialogs
+  useEffect(() => {
+    if (!zoomProduct && !cartOpen) return;
+    const onKeyDown = (ev: KeyboardEvent) => {
+      if (ev.key === "Escape") {
+        if (zoomProduct) setZoomProduct(null);
+        else if (cartOpen) setCartOpen(false);
+      }
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [zoomProduct, cartOpen]);
 
   // Verify payment & unlock gated PDF download page when arriving at ?download=1
   useEffect(() => {
@@ -331,7 +463,7 @@ export default function App() {
 
     if (!qs) {
       setDownloadError(
-        "Missing payment confirmation details. If you just paid, email llccmnt@gmail.com with your receipt and we will send your PDF right away.",
+        `Missing payment confirmation details. If you just paid, email ${SUPPORT_EMAIL} with your receipt and we will send your PDF right away.`,
       );
       setDownloadLoading(false);
       return;
@@ -356,30 +488,42 @@ export default function App() {
         if (cancelled) return;
         setDownloadData(verified);
         setCart([]);
+        setAppliedPromo(null);
         setCartOpen(false);
+        try {
+          window.localStorage.setItem(DOWNLOAD_TOKEN_STORAGE_KEY, verified.token);
+        } catch {
+          // ignore storage errors
+        }
+        // Store bearer token in URL hash (#token=...) so it never leaks to query logs or analytics
         const cleanUrl = new URL(window.location.href);
         cleanUrl.searchParams.delete("product");
         cleanUrl.searchParams.delete("session_id");
+        cleanUrl.searchParams.delete("token");
         cleanUrl.searchParams.delete("total");
         cleanUrl.searchParams.set("download", "1");
-        cleanUrl.searchParams.set("token", verified.token);
         if (verified.orderId) cleanUrl.searchParams.set("order_id", verified.orderId);
+        cleanUrl.hash = `token=${encodeURIComponent(verified.token)}`;
         window.history.replaceState({}, "", cleanUrl.toString());
 
         if (downloadQuery.sessionId) {
-          trackShopEvent("purchase", {
-            transaction_id: verified.orderId,
-            value: verified.totalUsd,
-            shipping: 0,
-            currency: "USD",
-            payment_type: verified.paymentMethod,
-            items: verified.products.map((p) => ({
-              item_id: p.id,
-              item_name: p.name,
-              price: 69,
-              quantity: 1,
-            })),
-          });
+          const dedupKey = `uc_tracked_order_${verified.orderId}`;
+          if (!window.sessionStorage.getItem(dedupKey)) {
+            window.sessionStorage.setItem(dedupKey, "1");
+            trackShopEvent("purchase", {
+              transaction_id: verified.orderId,
+              value: verified.totalUsd,
+              shipping: 0,
+              currency: "USD",
+              payment_type: verified.paymentMethod,
+              items: verified.products.map((p) => ({
+                item_id: p.id,
+                item_name: p.name,
+                price: 69,
+                quantity: 1,
+              })),
+            });
+          }
         }
       })
       .catch((err) => {
@@ -396,7 +540,7 @@ export default function App() {
       cancelled = true;
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [downloadQuery]);
+  }, [downloadQuery, downloadRetryNonce]);
 
   // Listen to browser Back/Forward buttons
   useEffect(() => {
@@ -538,7 +682,9 @@ export default function App() {
       setPromoError("Enter a discount code first.");
       return;
     }
-    const found = PROMO_CODES[cleaned];
+    const found = Object.prototype.hasOwnProperty.call(PROMO_CODES, cleaned)
+      ? PROMO_CODES[cleaned]
+      : undefined;
     if (!found) {
       setPromoError(`"${cleaned}" is not a valid discount code.`);
       return;
@@ -600,8 +746,50 @@ export default function App() {
     }
   };
 
+  const handleDisconnectWallets = useCallback(() => {
+    void disconnectSolanaWallet();
+    setSolanaWallet(null);
+    setEvmWallet(null);
+    setUsdcBalances({ solana: null, base: null, ethereum: null });
+  }, []);
+
+  // Keep connected wallet state & USDC balances synced when user switches accounts/networks
+  useEffect(() => {
+    if (!solanaWallet && !evmWallet) return;
+    return subscribeWalletEvents({
+      onEvmAccountsChanged: (accounts) => {
+        if (!accounts.length) {
+          setEvmWallet(null);
+          setUsdcBalances((prev) => ({ ...prev, base: null, ethereum: null }));
+        } else {
+          setEvmWallet((prev) => (prev ? { ...prev, address: accounts[0] } : prev));
+          void refreshUsdcBalances(solanaWallet?.address, accounts[0]);
+        }
+      },
+      onEvmChainChanged: () => {
+        if (evmWallet?.address) {
+          void refreshUsdcBalances(solanaWallet?.address, evmWallet.address);
+        }
+      },
+      onSolanaAccountChanged: (pubkey) => {
+        if (!pubkey) {
+          setSolanaWallet(null);
+          setUsdcBalances((prev) => ({ ...prev, solana: null }));
+        } else {
+          setSolanaWallet((prev) => (prev ? { ...prev, address: pubkey } : prev));
+          void refreshUsdcBalances(pubkey, evmWallet?.address);
+        }
+      },
+    });
+  }, [solanaWallet, evmWallet, refreshUsdcBalances]);
+
   const activeWalletConnected =
     walletChain === "solana" ? Boolean(solanaWallet) : Boolean(evmWallet);
+
+  const navDisplayWallet =
+    walletChain === "solana"
+      ? solanaWallet || evmWallet
+      : evmWallet || solanaWallet;
 
   const activeUsdcBalance =
     walletChain === "solana"
@@ -612,6 +800,14 @@ export default function App() {
 
   const hasEnoughUsdc =
     typeof activeUsdcBalance === "number" && activeUsdcBalance >= grandTotalUsd;
+
+  const currentCartSignature = useMemo(
+    () => buildCartSignature(cart, shipping.country, appliedPromo?.code),
+    [cart, shipping.country, appliedPromo?.code],
+  );
+
+  const matchingPendingTx =
+    pendingUsdcTx && pendingUsdcTx.cartSignature === currentCartSignature ? pendingUsdcTx : null;
 
   const openCartDrawer = (source: "nav" | "add" | "buy_now" = "nav") => {
     setCartOpen(true);
@@ -633,16 +829,20 @@ export default function App() {
   ) => {
     const option = selectedOptions[product.id] || product.options[0];
     const key = `${product.id}__${option}`;
-    const safeQty = Math.max(1, Math.min(20, qtyToAdd));
+    const maxForProduct = product.isDigital ? 1 : MAX_ITEM_QTY;
+    const safeQty = product.isDigital ? 1 : Math.max(1, Math.min(MAX_ITEM_QTY, qtyToAdd));
     setCart((prev) => {
       const existing = prev.find((i) => i.key === key);
       if (existing) {
-        return prev.map((i) => (i.key === key ? { ...i, qty: i.qty + safeQty } : i));
+        return prev.map((i) =>
+          i.key === key ? { ...i, qty: Math.min(maxForProduct, i.qty + safeQty) } : i,
+        );
       }
       return [...prev, { key, product, option, qty: safeQty }];
     });
     setOrderSuccess(null);
     setStatusError(null);
+    setCartNotice(null);
     if (openDrawer) {
       openCartDrawer(source === "buy_now" ? "buy_now" : "add");
     }
@@ -666,7 +866,7 @@ export default function App() {
 
   const handleBuyNow = (product: Product, qtyToAdd: number) => {
     const option = selectedOptions[product.id] || product.options[0];
-    const safeQty = Math.max(1, Math.min(20, qtyToAdd));
+    const safeQty = product.isDigital ? 1 : Math.max(1, Math.min(MAX_ITEM_QTY, qtyToAdd));
     const totalValue = product.priceUsd * safeQty;
     trackShopEvent("buy_now_click", {
       item_id: product.id,
@@ -674,11 +874,6 @@ export default function App() {
       variant: option,
       quantity: safeQty,
       value: totalValue,
-    });
-    trackShopEvent("begin_checkout", {
-      currency: "USD",
-      value: totalValue,
-      items: [toGaItem(product, option, safeQty)],
     });
     addToCart(product, safeQty, true, "buy_now");
   };
@@ -694,7 +889,11 @@ export default function App() {
     }
     setCart((prev) =>
       prev
-        .map((i) => (i.key === key ? { ...i, qty: i.qty + delta } : i))
+        .map((i) => {
+          if (i.key !== key) return i;
+          const maxForProduct = i.product.isDigital ? 1 : MAX_ITEM_QTY;
+          return { ...i, qty: Math.min(maxForProduct, i.qty + delta) };
+        })
         .filter((i) => i.qty > 0),
     );
   };
@@ -702,6 +901,7 @@ export default function App() {
   const handleCheckout = async (e: React.FormEvent) => {
     e.preventDefault();
     setStatusError(null);
+    setCartNotice(null);
 
     if (cart.length === 0) {
       setStatusError("Your cart is empty.");
@@ -718,7 +918,6 @@ export default function App() {
 
     const countryCode = shipping.country.trim().toUpperCase();
     const stateCode = shipping.state.trim().toUpperCase();
-    const needsState = countryCode === "US" || countryCode === "CA" || countryCode === "AU";
 
     if (isDigitalOnlyCart) {
       if (!shipping.fullName.trim() || !shipping.email.trim()) {
@@ -737,17 +936,25 @@ export default function App() {
         return;
       }
 
-      if (needsState && stateCode.length !== 2) {
-        setStatusError("Please enter a 2-letter State/Province code (e.g., CA, NY, TX).");
+      if ((countryCode === "US" || countryCode === "CA") && !/^[A-Z]{2}$/.test(stateCode)) {
+        setStatusError(`Please enter a 2-letter State/Province code for ${countryCode} (e.g., CA, NY, ON).`);
+        return;
+      }
+      if (countryCode === "AU" && !/^[A-Z]{2,3}$/.test(stateCode)) {
+        setStatusError("Please enter a 2-3 letter Australian State/Territory code (e.g., NSW, VIC, QLD, WA).");
         return;
       }
     }
 
     setSubmitting(true);
-    const orderId = `UC-${Date.now().toString(36).toUpperCase()}`;
-    let txHash = "";
-    let mode: "card_stripe" | "card_order" | "wallet_usdc" | "wallet_reserved" | "promo_free" =
-      isFreeOrder ? "promo_free" : checkoutTab === "card" ? "card_order" : "wallet_reserved";
+    let orderId = matchingPendingTx?.orderId || `UC-${Date.now().toString(36).toUpperCase()}`;
+    let txHash = matchingPendingTx?.txHash || "";
+    let effectiveChain: WalletChain = matchingPendingTx?.chain || walletChain;
+    let mode: "card_stripe" | "wallet_usdc" | "promo_free" = isFreeOrder
+      ? "promo_free"
+      : checkoutTab === "card"
+        ? "card_stripe"
+        : "wallet_usdc";
 
     const recipientPayload = {
       fullName: shipping.fullName.trim(),
@@ -769,13 +976,19 @@ export default function App() {
     try {
       if (isFreeOrder) {
         mode = "promo_free";
+      } else if (matchingPendingTx) {
+        // Reuse already-broadcast on-chain USDC payment without double-charging the buyer!
+        txHash = matchingPendingTx.txHash;
+        effectiveChain = matchingPendingTx.chain;
+        orderId = matchingPendingTx.orderId;
+        mode = "wallet_usdc";
       } else if (checkoutTab === "card") {
-        // Attempt hosted Stripe guest checkout first if STRIPE_SECRET_KEY is configured on backend
         const stripeRes = await fetch(`${PRINTFUL_API_BASE}/api/stripe-checkout`, {
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({
             orderId,
+            returnSection: storeSection,
             promoCode: appliedPromo?.code || undefined,
             recipient: recipientPayload,
             items: itemsPayload,
@@ -789,15 +1002,18 @@ export default function App() {
           error?: string;
         };
 
-        if (stripeData.configured && stripeData.checkoutUrl) {
+        if (stripeRes.ok && stripeData.checkoutUrl) {
           window.location.href = stripeData.checkoutUrl;
           return;
         }
-        if (stripeData.configured && !stripeData.ok) {
-          throw new Error(stripeData.error || "Could not start Credit Card checkout.");
+        if (stripeRes.ok && stripeData.freeOrder) {
+          mode = "promo_free";
+        } else {
+          throw new Error(
+            stripeData.error ||
+              "Could not start Credit Card checkout right now. Please try again or pay with USDC.",
+          );
         }
-        // If promo covers 100% or Stripe isn't configured yet, continue to /api/order cleanly
-        mode = stripeData.freeOrder ? "promo_free" : "card_order";
       } else {
         // Wallet USDC guest checkout (no login!)
         let activeSolAddr = solanaWallet?.address || "";
@@ -831,11 +1047,21 @@ export default function App() {
           });
           mode = "wallet_usdc";
         } else {
-          mode = "wallet_reserved";
+          throw new Error("USDC treasury wallet is not configured for this network.");
+        }
+
+        // Persist txHash immediately so any transient API failure can be retried with zero double-charge
+        if (txHash) {
+          setPendingUsdcTx({
+            txHash,
+            chain: walletChain,
+            orderId,
+            cartSignature: currentCartSignature,
+          });
         }
       }
 
-      // Submit order directly to Printful / Digital API via the secure Vercel bridge
+      // Submit verified USDC or $0 promo order to hardened backend API
       const pfRes = await fetch(`${PRINTFUL_API_BASE}/api/order`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -843,12 +1069,7 @@ export default function App() {
           orderId,
           txHash: txHash || undefined,
           promoCode: appliedPromo?.code || undefined,
-          payMethod:
-            mode === "promo_free"
-              ? "promo_free"
-              : checkoutTab === "card"
-                ? "card_draft"
-                : walletChain,
+          payMethod: mode === "promo_free" ? "promo_free" : effectiveChain,
           recipient: recipientPayload,
           items: itemsPayload,
         }),
@@ -856,6 +1077,7 @@ export default function App() {
 
       const pfData = (await pfRes.json().catch(() => ({}))) as {
         ok?: boolean;
+        externalId?: string;
         printfulOrderId?: number | null;
         status?: string;
         downloadToken?: string | null;
@@ -867,81 +1089,12 @@ export default function App() {
         throw new Error(pfData.error || `Order submission failed (HTTP ${pfRes.status}).`);
       }
 
-      // Send backup email notification to llccmnt@gmail.com
-      const itemsSummary = cart
-        .map(
-          (i) =>
-            `${i.qty}x ${i.product.name} (${i.option}) — $${i.product.priceUsd * i.qty}`,
-        )
-        .join("\n");
-
-      const shippingBlock = isDigitalOnlyCart
-        ? "Digital PDF Download — Instant Delivery ($0 Shipping)"
-        : [
-            shipping.fullName,
-            shipping.address1,
-            shipping.address2,
-            `${shipping.city}, ${stateCode} ${shipping.postalCode}`,
-            countryCode,
-          ]
-            .filter(Boolean)
-            .join("\n");
-
-      const paymentLabel =
-        mode === "promo_free"
-          ? `FREE ORDER — PROMO CODE ${appliedPromo?.code || "USC100"} (-$${discountUsd})`
-          : mode === "wallet_usdc"
-            ? `PAID ON-CHAIN (${walletChain.toUpperCase()} USDC)`
-            : mode === "card_order"
-              ? "GUEST CARD ORDER (Draft Created)"
-              : `GUEST WALLET ORDER (${walletChain.toUpperCase()} — Draft Created)`;
-
-      try {
-        await fetch(`https://formsubmit.co/ajax/${ORDER_NOTIFICATION_EMAIL}`, {
-          method: "POST",
-          headers: {
-            "Content-Type": "application/json",
-            Accept: "application/json",
-          },
-          body: JSON.stringify({
-            order_id: orderId,
-            printful_order_id: pfData.printfulOrderId
-              ? `#${pfData.printfulOrderId}`
-              : isDigitalOnlyCart
-                ? "digital-only (no Printful)"
-                : "pending",
-            printful_status: pfData.status || "draft",
-            payment_status: paymentLabel,
-            promo_code: appliedPromo?.code || "none",
-            discount_usd: discountUsd > 0 ? `-$${discountUsd}` : "$0",
-            subtotal_usd: `$${subtotalUsd}`,
-            shipping_usd: isDigitalOnlyCart
-              ? "$0 (Instant Digital Delivery)"
-              : `$${shippingUsd} (${isUsShipping ? "US" : "International"})`,
-            total_usd: `$${grandTotalUsd}`,
-            items: itemsSummary,
-            buyer_name: shipping.fullName,
-            buyer_email: shipping.email,
-            buyer_solana_wallet: solanaWallet?.address || "none",
-            buyer_evm_wallet: evmWallet?.address || "none",
-            transaction_hash: txHash || "none",
-            shipping_address: shippingBlock,
-            notes: shipping.notes || "none",
-            _subject: isDigitalOnlyCart
-              ? `[Unstoppable Code Shop] Ebook Order ${orderId} — $${grandTotalUsd} (${shipping.fullName})`
-              : `[Unstoppable Code Shop] Printful #${pfData.printfulOrderId || orderId} — $${grandTotalUsd} (${shipping.fullName})`,
-            _replyto: shipping.email,
-            _template: "table",
-            _captcha: "false",
-          }),
-        });
-      } catch {
-        // Order already succeeded
-      }
+      const finalOrderId = pfData.externalId || orderId;
+      setPendingUsdcTx(null);
 
       const purchasedItems = cart.map((i) => toGaItem(i.product, i.option, i.qty));
       trackShopEvent("purchase", {
-        transaction_id: orderId,
+        transaction_id: finalOrderId,
         value: grandTotalUsd,
         shipping: shippingUsd,
         currency: "USD",
@@ -950,7 +1103,7 @@ export default function App() {
         items: purchasedItems,
       });
       trackShopEvent("shop_checkout_complete", {
-        order_id: orderId,
+        order_id: finalOrderId,
         printful_order_id: pfData.printfulOrderId || undefined,
         value: grandTotalUsd,
         shipping: shippingUsd,
@@ -960,7 +1113,7 @@ export default function App() {
 
       if (hasDigitalItems && pfData.downloadToken && Array.isArray(pfData.digitalProducts)) {
         const verifiedObj: DownloadVerification = {
-          orderId,
+          orderId: finalOrderId,
           email: shipping.email.trim(),
           totalUsd: grandTotalUsd,
           paymentMethod: mode,
@@ -972,19 +1125,25 @@ export default function App() {
         setDownloadError(null);
         setDownloadLoading(false);
         setCart([]);
+        setAppliedPromo(null);
         setCartOpen(false);
-        const dlUrl = new URL(window.location.href);
-        dlUrl.searchParams.delete("product");
+        try {
+          window.localStorage.setItem(DOWNLOAD_TOKEN_STORAGE_KEY, pfData.downloadToken);
+        } catch {
+          // ignore storage errors
+        }
+        const dlUrl = new URL("/ebooks/", window.location.origin);
         dlUrl.searchParams.set("download", "1");
-        dlUrl.searchParams.set("token", pfData.downloadToken);
-        dlUrl.searchParams.set("order_id", orderId);
+        dlUrl.searchParams.set("order_id", finalOrderId);
+        dlUrl.hash = `token=${encodeURIComponent(pfData.downloadToken)}`;
         window.history.pushState({ download: true }, "", dlUrl.toString());
+        setStoreSection("ebooks");
         setActiveProductId(null);
-        setDownloadQuery({ token: pfData.downloadToken, orderId });
+        setDownloadQuery({ token: pfData.downloadToken, orderId: finalOrderId });
         window.scrollTo({ top: 0, behavior: "smooth" });
       } else {
         setOrderSuccess({
-          orderId,
+          orderId: finalOrderId,
           printfulOrderId: pfData.printfulOrderId || undefined,
           printfulStatus: pfData.status,
           totalUsd: grandTotalUsd,
@@ -993,6 +1152,7 @@ export default function App() {
           mode,
         });
         setCart([]);
+        setAppliedPromo(null);
       }
     } catch (err) {
       const msg = err instanceof Error ? err.message : "Checkout failed. Please try again.";
@@ -1038,20 +1198,16 @@ export default function App() {
           </div>
 
           <div className="shop-nav-right">
-            {(solanaWallet || evmWallet) && (
+            {navDisplayWallet && (
               <div className="privy-user-pill">
                 <span className="privy-dot" aria-hidden="true" />
                 <span className="privy-user-label">
-                  {shortAddr(solanaWallet?.address || evmWallet?.address)}
+                  {shortAddr(navDisplayWallet.address)}
                 </span>
                 <button
                   type="button"
                   className="privy-logout-btn"
-                  onClick={() => {
-                    setSolanaWallet(null);
-                    setEvmWallet(null);
-                    setUsdcBalances({ solana: null, base: null, ethereum: null });
-                  }}
+                  onClick={handleDisconnectWallets}
                 >
                   Disconnect
                 </button>
@@ -1108,21 +1264,31 @@ export default function App() {
               </p>
             </section>
           ) : downloadError || !downloadData ? (
-            <section className="download-status-card">
+            <section className="download-status-card" role="alert">
               <div className="success-icon">🔒</div>
               <h1>PDF Download Locked</h1>
               <p>{downloadError || "We couldn't verify payment for this download link."}</p>
               <div style={{ display: "flex", gap: "0.75rem", justifyContent: "center", flexWrap: "wrap" }}>
+                {(downloadQuery.token || downloadQuery.sessionId) && (
+                  <button
+                    type="button"
+                    className="cp-btn"
+                    onClick={() => setDownloadRetryNonce((n) => n + 1)}
+                  >
+                    <span className="cp-btn-badge" aria-hidden="true">↻</span>
+                    <span>Retry Verification</span>
+                  </button>
+                )}
                 <button
                   type="button"
-                  className="cp-btn"
+                  className="cp-btn cp-btn-purple"
                   onClick={() => navigateToProduct("infinite-greed-ebook", "nav")}
                 >
                   <span className="cp-btn-badge" aria-hidden="true">📖</span>
                   <span>View Infinite Greed Ebook</span>
                 </button>
-                <a href={`mailto:${ORDER_NOTIFICATION_EMAIL}`} className="pdp-back-pill">
-                  Email Support ({ORDER_NOTIFICATION_EMAIL})
+                <a href={`mailto:${SUPPORT_EMAIL}`} className="pdp-back-pill">
+                  Email Support ({SUPPORT_EMAIL})
                 </a>
               </div>
             </section>
@@ -1202,6 +1368,19 @@ export default function App() {
                       <span className="cp-btn-badge" aria-hidden="true">📖</span>
                       <span>Read PDF in Browser</span>
                     </a>
+                    <button
+                      type="button"
+                      className="pdp-back-pill"
+                      onClick={() => {
+                        const bookmarkUrl = `${window.location.origin}/ebooks/?download=1&order_id=${encodeURIComponent(downloadData.orderId)}#token=${encodeURIComponent(downloadData.token)}`;
+                        navigator.clipboard?.writeText(bookmarkUrl).then(() => {
+                          setCopiedDlLink(true);
+                          window.setTimeout(() => setCopiedDlLink(false), 2500);
+                        }).catch(() => {});
+                      }}
+                    >
+                      {copiedDlLink ? "✓ Private Download Link Copied!" : "🔗 Copy Private 30-Day Download Link"}
+                    </button>
                   </div>
 
                   {downloadData.hasPhysical && (
@@ -1213,7 +1392,7 @@ export default function App() {
 
                   <p className="download-tip">
                     💡 <strong>Bookmark this page:</strong> your private download link stays active for 30 days. Need another copy later? Email{" "}
-                    <a href={`mailto:${ORDER_NOTIFICATION_EMAIL}`}>{ORDER_NOTIFICATION_EMAIL}</a> with Order ID{" "}
+                    <a href={`mailto:${SUPPORT_EMAIL}`}>{SUPPORT_EMAIL}</a> with Order ID{" "}
                     <strong>{downloadData.orderId}</strong>.
                   </p>
                 </div>
@@ -1367,6 +1546,7 @@ export default function App() {
                       <button
                         key={opt}
                         type="button"
+                        aria-pressed={isSelected}
                         className={`option-pill pdp-option-pill ${isSelected ? "active" : ""}`}
                         onClick={() =>
                           setSelectedOptions((prev) => ({ ...prev, [activeProduct.id]: opt }))
@@ -1403,13 +1583,14 @@ export default function App() {
                 )}
               </div>
 
-              {!activeProduct.externalUrl && (
+              {!activeProduct.externalUrl && !activeProduct.isDigital && (
                 <div className="pdp-qty-block">
                   <span className="options-label">Quantity:</span>
                   <div className="pdp-qty-control">
                     <button
                       type="button"
                       className="pdp-qty-btn"
+                      disabled={pdpQty <= 1}
                       onClick={() => setPdpQty((q) => Math.max(1, q - 1))}
                       aria-label="Decrease quantity"
                     >
@@ -1419,7 +1600,8 @@ export default function App() {
                     <button
                       type="button"
                       className="pdp-qty-btn"
-                      onClick={() => setPdpQty((q) => Math.min(20, q + 1))}
+                      disabled={pdpQty >= MAX_ITEM_QTY}
+                      onClick={() => setPdpQty((q) => Math.min(MAX_ITEM_QTY, q + 1))}
                       aria-label="Increase quantity"
                     >
                       +
@@ -1487,11 +1669,13 @@ export default function App() {
           </section>
 
           <section className="pdp-details-card">
-            <div className="pdp-tabs" role="tablist">
+            <div className="pdp-tabs" role="tablist" aria-label="Product details">
               <button
                 type="button"
+                id="pdp-tab-description"
                 role="tab"
                 aria-selected={activeTab === "description"}
+                aria-controls="pdp-panel-description"
                 className={`pdp-tab-btn ${activeTab === "description" ? "active" : ""}`}
                 onClick={() => {
                   setActiveTab("description");
@@ -1505,8 +1689,10 @@ export default function App() {
               </button>
               <button
                 type="button"
+                id="pdp-tab-specs"
                 role="tab"
                 aria-selected={activeTab === "specs"}
+                aria-controls="pdp-panel-specs"
                 className={`pdp-tab-btn ${activeTab === "specs" ? "active" : ""}`}
                 onClick={() => {
                   setActiveTab("specs");
@@ -1517,8 +1703,10 @@ export default function App() {
               </button>
               <button
                 type="button"
+                id="pdp-tab-shipping"
                 role="tab"
                 aria-selected={activeTab === "shipping"}
+                aria-controls="pdp-panel-shipping"
                 className={`pdp-tab-btn ${activeTab === "shipping" ? "active" : ""}`}
                 onClick={() => {
                   setActiveTab("shipping");
@@ -1532,7 +1720,12 @@ export default function App() {
               </button>
             </div>
 
-            <div className="pdp-tab-panel">
+            <div
+              className="pdp-tab-panel"
+              role="tabpanel"
+              id={`pdp-panel-${activeTab}`}
+              aria-labelledby={`pdp-tab-${activeTab}`}
+            >
               {activeTab === "description" && (
                 <div className="pdp-story-copy">
                   {activeProduct.longDescription.map((para, idx) => (
@@ -1562,7 +1755,7 @@ export default function App() {
                   </p>
                   <p>
                     <strong>Questions or Exchanges?</strong> Email our studio fulfillment team anytime at{" "}
-                    <a href={`mailto:${ORDER_NOTIFICATION_EMAIL}`}>{ORDER_NOTIFICATION_EMAIL}</a>.
+                    <a href={`mailto:${SUPPORT_EMAIL}`}>{SUPPORT_EMAIL}</a>.
                   </p>
                 </div>
               )}
@@ -1588,7 +1781,7 @@ export default function App() {
               </button>
             </div>
 
-            <div className="rec-grid">
+            <div className={`rec-grid ${recommendedProducts.length === 2 ? "rec-grid-2" : ""}`}>
               {recommendedProducts.map((rec) => (
                 <article
                   key={rec.id}
@@ -1756,6 +1949,7 @@ export default function App() {
                             <button
                               key={opt}
                               type="button"
+                              aria-pressed={chosen === opt}
                               className={`option-pill ${chosen === opt ? "active" : ""}`}
                               onClick={() =>
                                 setSelectedOptions((prev) => ({ ...prev, [product.id]: opt }))
@@ -1849,14 +2043,20 @@ export default function App() {
               E-Books
             </a>
             <a href="/#contact">Support</a>
-            <a href={`mailto:${ORDER_NOTIFICATION_EMAIL}`}>Order Help</a>
+            <a href={`mailto:${SUPPORT_EMAIL}`}>Order Help</a>
           </div>
         </div>
       </footer>
 
       {/* Image Zoom Lightbox */}
       {zoomProduct && (
-        <div className="lightbox-backdrop" onClick={() => setZoomProduct(null)} role="dialog" aria-modal="true">
+        <div
+          className="lightbox-backdrop"
+          onClick={() => setZoomProduct(null)}
+          role="dialog"
+          aria-modal="true"
+          aria-label={`Image preview: ${zoomProduct.name}`}
+        >
           <div className="lightbox-card" onClick={(e) => e.stopPropagation()}>
             <button type="button" className="drawer-close" onClick={() => setZoomProduct(null)} aria-label="Close preview">
               ✕
@@ -1871,10 +2071,16 @@ export default function App() {
 
       {/* Slide-out Guest Cart & Checkout Drawer (No Login Required!) */}
       {cartOpen && (
-        <div className="drawer-backdrop" onClick={() => setCartOpen(false)} role="dialog" aria-modal="true">
+        <div
+          className="drawer-backdrop"
+          onClick={() => setCartOpen(false)}
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="cart-drawer-title"
+        >
           <aside className="cart-drawer" onClick={(e) => e.stopPropagation()}>
             <div className="drawer-header">
-              <h2>🛒 Guest Checkout ({totalItems})</h2>
+              <h2 id="cart-drawer-title">🛒 Guest Checkout ({totalItems})</h2>
               <button
                 type="button"
                 className="drawer-close"
@@ -1891,8 +2097,18 @@ export default function App() {
                   <div className="success-icon">🎉</div>
                   <h3>Order Confirmed!</h3>
                   <p>
-                    Order <strong>{orderSuccess.orderId}</strong> (${orderSuccess.totalUsd}) has been sent to Printful fulfillment!
+                    Order <strong>{orderSuccess.orderId}</strong> (${orderSuccess.totalUsd}){" "}
+                    {orderSuccess.mode === "promo_free"
+                      ? `was confirmed with promo code ${orderSuccess.promoCode || "USC100"}!`
+                      : orderSuccess.mode === "wallet_usdc"
+                        ? "was verified on-chain (USDC) and sent to fulfillment!"
+                        : "was paid via Stripe and sent to fulfillment!"}
                   </p>
+                  {orderSuccess.promoCode && (
+                    <div className="tx-box">
+                      <span>Promo Applied:</span> <code>{orderSuccess.promoCode}</code>
+                    </div>
+                  )}
                   {orderSuccess.printfulOrderId && (
                     <div className="tx-box">
                       <span>Printful Fulfillment:</span> <code>#{orderSuccess.printfulOrderId}</code>{" "}
@@ -1916,15 +2132,21 @@ export default function App() {
                     }}
                   >
                     <span className="cp-btn-badge" aria-hidden="true">✓</span>
-                    <span>Back to Shop</span>
+                    <span>Back to {isEbooksView ? "E-Books" : "Shop"}</span>
                   </button>
                 </div>
               ) : cart.length === 0 ? (
                 <div className="cart-empty">
-                  <p>Your cart is empty! Pick some AI Hollywood gear — everything is $69.</p>
+                  <p>Your cart is empty! Browse Unstoppable Code merch &amp; e-books.</p>
                 </div>
               ) : (
                 <>
+                  {cartNotice && (
+                    <div className="cart-notice-banner" role="status">
+                      {cartNotice}
+                    </div>
+                  )}
+
                   {/* Cart Line Items */}
                   <div className="cart-items">
                     {cart.map((item) => (
@@ -1936,23 +2158,37 @@ export default function App() {
                             {item.option} • ${item.product.priceUsd} each
                           </div>
                           <div className="cart-qty-row">
-                            <button
-                              type="button"
-                              className="qty-btn"
-                              onClick={() => updateQty(item.key, -1)}
-                              aria-label="Decrease quantity"
-                            >
-                              −
-                            </button>
-                            <span className="qty-val">{item.qty}</span>
-                            <button
-                              type="button"
-                              className="qty-btn"
-                              onClick={() => updateQty(item.key, 1)}
-                              aria-label="Increase quantity"
-                            >
-                              +
-                            </button>
+                            {item.product.isDigital ? (
+                              <button
+                                type="button"
+                                className="cart-remove-btn"
+                                onClick={() => updateQty(item.key, -item.qty)}
+                                aria-label={`Remove ${item.product.name}`}
+                              >
+                                Remove
+                              </button>
+                            ) : (
+                              <>
+                                <button
+                                  type="button"
+                                  className="qty-btn"
+                                  onClick={() => updateQty(item.key, -1)}
+                                  aria-label={`Decrease quantity for ${item.product.name}`}
+                                >
+                                  −
+                                </button>
+                                <span className="qty-val">{item.qty}</span>
+                                <button
+                                  type="button"
+                                  className="qty-btn"
+                                  disabled={item.qty >= MAX_ITEM_QTY}
+                                  onClick={() => updateQty(item.key, 1)}
+                                  aria-label={`Increase quantity for ${item.product.name}`}
+                                >
+                                  +
+                                </button>
+                              </>
+                            )}
                             <strong className="cart-line-total">
                               ${item.product.priceUsd * item.qty}
                             </strong>
@@ -1972,18 +2208,27 @@ export default function App() {
                       <div className="shipping-tier-row">
                         <button
                           type="button"
+                          aria-pressed={isUsShipping}
                           className={`ship-tier-btn ${isUsShipping ? "active" : ""}`}
-                          onClick={() => setShipping((prev) => ({ ...prev, country: "US" }))}
+                          onClick={() =>
+                            setShipping((prev) => ({
+                              ...prev,
+                              country: "US",
+                              state: prev.country === "US" ? prev.state : "",
+                            }))
+                          }
                         >
                           🇺🇸 US Shipping — ${SHIPPING_US_USD}
                         </button>
                         <button
                           type="button"
+                          aria-pressed={!isUsShipping}
                           className={`ship-tier-btn ${!isUsShipping ? "active" : ""}`}
                           onClick={() =>
                             setShipping((prev) => ({
                               ...prev,
                               country: prev.country === "US" ? "CA" : prev.country,
+                              state: prev.country === "US" ? "" : prev.state,
                             }))
                           }
                         >
@@ -2034,7 +2279,11 @@ export default function App() {
                           </button>
                         </div>
                       )}
-                      {promoError && <div className="promo-error-msg">{promoError}</div>}
+                      {promoError && (
+                        <div className="promo-error-msg" role="alert">
+                          {promoError}
+                        </div>
+                      )}
                     </div>
 
                     <div className="summary-line">
@@ -2080,6 +2329,7 @@ export default function App() {
                     <div className="checkout-method-tabs">
                       <button
                         type="button"
+                        aria-pressed={checkoutTab === "card"}
                         className={`method-tab-btn ${checkoutTab === "card" ? "active" : ""}`}
                         onClick={() => {
                           setCheckoutTab("card");
@@ -2090,6 +2340,7 @@ export default function App() {
                       </button>
                       <button
                         type="button"
+                        aria-pressed={checkoutTab === "wallet"}
                         className={`method-tab-btn ${checkoutTab === "wallet" ? "active" : ""}`}
                         onClick={() => {
                           setCheckoutTab("wallet");
@@ -2111,6 +2362,7 @@ export default function App() {
                           <div className="options-row">
                             <button
                               type="button"
+                              aria-pressed={walletChain === "solana"}
                               className={`option-pill ${walletChain === "solana" ? "active" : ""}`}
                               onClick={() => setWalletChain("solana")}
                             >
@@ -2118,6 +2370,7 @@ export default function App() {
                             </button>
                             <button
                               type="button"
+                              aria-pressed={walletChain === "base"}
                               className={`option-pill ${walletChain === "base" ? "active" : ""}`}
                               onClick={() => setWalletChain("base")}
                             >
@@ -2125,6 +2378,7 @@ export default function App() {
                             </button>
                             <button
                               type="button"
+                              aria-pressed={walletChain === "ethereum"}
                               className={`option-pill ${walletChain === "ethereum" ? "active" : ""}`}
                               onClick={() => setWalletChain("ethereum")}
                             >
@@ -2164,11 +2418,13 @@ export default function App() {
                               <span
                                 className={`usdc-status-tag ${hasEnoughUsdc ? "ready" : "low"}`}
                               >
-                                {activeUsdcBalance === null
+                                {loadingBalances && activeUsdcBalance === null
                                   ? "Checking USDC balance…"
-                                  : hasEnoughUsdc
-                                    ? `✓ ${activeUsdcBalance.toFixed(2)} USDC Ready`
-                                    : `Balance: ${activeUsdcBalance.toFixed(2)} USDC (need $${grandTotalUsd})`}
+                                  : activeUsdcBalance === null
+                                    ? "Balance unavailable — click Refresh"
+                                    : hasEnoughUsdc
+                                      ? `✓ ${activeUsdcBalance.toFixed(2)} USDC Ready`
+                                      : `Balance: ${activeUsdcBalance.toFixed(2)} USDC (need $${grandTotalUsd})`}
                               </span>
                             </div>
                           </>
@@ -2200,8 +2456,28 @@ export default function App() {
                         ? "2. Delivery Email (Instant PDF Access)"
                         : "2. Shipping Details"}
                     </div>
+
+                    {matchingPendingTx && (
+                      <div className="pending-tx-banner" role="status">
+                        <div>
+                          ⚡ Payment tx <code>{shortAddr(matchingPendingTx.txHash)}</code> is already on-chain ({matchingPendingTx.chain.toUpperCase()}). Submitting again will re-verify this exact transaction with <strong>zero double charge</strong>.
+                        </div>
+                        <div className="pending-tx-actions">
+                          <button
+                            type="button"
+                            className="cart-remove-btn"
+                            onClick={() => setPendingUsdcTx(null)}
+                          >
+                            Clear Saved Tx
+                          </button>
+                        </div>
+                      </div>
+                    )}
+
                     <input
                       type="text"
+                      aria-label="Full Name"
+                      autoComplete="name"
                       placeholder="Full Name *"
                       value={shipping.fullName}
                       onChange={(e) => setShipping({ ...shipping, fullName: e.target.value })}
@@ -2209,6 +2485,8 @@ export default function App() {
                     />
                     <input
                       type="email"
+                      aria-label="Email Address"
+                      autoComplete="email"
                       placeholder={
                         isDigitalOnlyCart
                           ? "Email for Receipt & PDF Access *"
@@ -2222,6 +2500,8 @@ export default function App() {
                       <>
                         <input
                           type="text"
+                          aria-label="Street Address"
+                          autoComplete="address-line1"
                           placeholder="Street Address *"
                           value={shipping.address1}
                           onChange={(e) => setShipping({ ...shipping, address1: e.target.value })}
@@ -2229,6 +2509,8 @@ export default function App() {
                         />
                         <input
                           type="text"
+                          aria-label="Apartment or Suite"
+                          autoComplete="address-line2"
                           placeholder="Apt / Suite (Optional)"
                           value={shipping.address2}
                           onChange={(e) => setShipping({ ...shipping, address2: e.target.value })}
@@ -2236,6 +2518,8 @@ export default function App() {
                         <div className="form-2col">
                           <input
                             type="text"
+                            aria-label="City"
+                            autoComplete="address-level2"
                             placeholder="City *"
                             value={shipping.city}
                             onChange={(e) => setShipping({ ...shipping, city: e.target.value })}
@@ -2243,14 +2527,22 @@ export default function App() {
                           />
                           <input
                             type="text"
+                            aria-label="State or Province Code"
+                            autoComplete="address-level1"
                             placeholder={
-                              shipping.country === "US" ||
-                              shipping.country === "CA" ||
                               shipping.country === "AU"
-                                ? "State Code * (e.g. CA)"
-                                : "State / Region"
+                                ? "State Code * (e.g. NSW)"
+                                : shipping.country === "US" || shipping.country === "CA"
+                                  ? "State Code * (e.g. CA)"
+                                  : "State / Region"
                             }
-                            maxLength={shipping.country === "US" ? 2 : 12}
+                            maxLength={
+                              shipping.country === "AU"
+                                ? 3
+                                : shipping.country === "US" || shipping.country === "CA"
+                                  ? 2
+                                  : 12
+                            }
                             value={shipping.state}
                             onChange={(e) =>
                               setShipping({ ...shipping, state: e.target.value.toUpperCase() })
@@ -2265,6 +2557,8 @@ export default function App() {
                         <div className="form-2col">
                           <input
                             type="text"
+                            aria-label="ZIP or Postal Code"
+                            autoComplete="postal-code"
                             placeholder="ZIP / Postal Code *"
                             value={shipping.postalCode}
                             onChange={(e) =>
@@ -2274,8 +2568,11 @@ export default function App() {
                           />
                           <select
                             aria-label="Shipping Country"
+                            autoComplete="country"
                             value={shipping.country}
-                            onChange={(e) => setShipping({ ...shipping, country: e.target.value })}
+                            onChange={(e) =>
+                              setShipping({ ...shipping, country: e.target.value, state: "" })
+                            }
                             required
                           >
                             {SHIPPING_COUNTRIES.map((c) => (
@@ -2287,6 +2584,7 @@ export default function App() {
                         </div>
                         <textarea
                           rows={2}
+                          aria-label="Order Notes"
                           placeholder="Order notes (optional)"
                           value={shipping.notes}
                           onChange={(e) => setShipping({ ...shipping, notes: e.target.value })}
@@ -2294,7 +2592,11 @@ export default function App() {
                       </>
                     )}
 
-                    {statusError && <div className="checkout-error">{statusError}</div>}
+                    {statusError && (
+                      <div className="checkout-error" role="alert">
+                        {statusError}
+                      </div>
+                    )}
 
                     <button
                       type="submit"
@@ -2305,19 +2607,27 @@ export default function App() {
                       <span>
                         {submitting
                           ? "Processing Order..."
-                          : isFreeOrder
-                            ? isDigitalOnlyCart
-                              ? "Complete Free Order ($0) & Unlock PDF"
-                              : "Complete Free Order ($0)"
-                            : checkoutTab === "card"
+                          : matchingPendingTx
+                            ? "Retry Order Verification (No Double Charge)"
+                            : isFreeOrder
                               ? isDigitalOnlyCart
-                                ? `Pay $${grandTotalUsd} & Unlock PDF Download`
-                                : `Pay $${grandTotalUsd} with Card / Apple Pay`
-                              : activeWalletConnected
+                                ? "Complete Free Order ($0) & Unlock PDF"
+                                : hasDigitalItems
+                                  ? "Complete Free Order ($0) & Unlock PDF + Ship"
+                                  : "Complete Free Order ($0)"
+                              : checkoutTab === "card"
                                 ? isDigitalOnlyCart
-                                  ? `Pay $${grandTotalUsd} USDC & Unlock PDF`
-                                  : `Pay $${grandTotalUsd} USDC (${walletChain.toUpperCase()})`
-                                : `Connect Wallet & Pay $${grandTotalUsd} USDC`}
+                                  ? `Pay $${grandTotalUsd} & Unlock PDF Download`
+                                  : hasDigitalItems
+                                    ? `Pay $${grandTotalUsd} — Unlock PDF & Ship Merch`
+                                    : `Pay $${grandTotalUsd} with Card / Apple Pay`
+                                : activeWalletConnected
+                                  ? isDigitalOnlyCart
+                                    ? `Pay $${grandTotalUsd} USDC & Unlock PDF`
+                                    : hasDigitalItems
+                                      ? `Pay $${grandTotalUsd} USDC — PDF & Ship Merch`
+                                      : `Pay $${grandTotalUsd} USDC (${walletChain.toUpperCase()})`
+                                  : `Connect Wallet & Pay $${grandTotalUsd} USDC`}
                       </span>
                     </button>
                   </form>

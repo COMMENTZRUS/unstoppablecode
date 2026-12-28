@@ -10,14 +10,14 @@
   --ink-dark: #18181b;
   --ink-muted: #3f3f46;
   --card-bg: #ffffff;
-  --cp-green: #00c758;
-  --cp-green-hover: #00a544;
+  --cp-green: #008a3e;
+  --cp-green-hover: #006f32;
   --accent-blue: #2563eb;
   --accent-purple: #7c3aed;
-  --accent-green: #00c758;
-  --accent-pink: #ec4899;
-  --accent-sky: #0ea5e9;
-  --accent-rose: #d94664;
+  --accent-green: #008a3e;
+  --accent-pink: #be185d;
+  --accent-sky: #0369a1;
+  --accent-rose: #be123c;
   --accent-teal: #1d4d6b;
   --accent-gold: #facc15;
 }
@@ -26,6 +26,42 @@
 *::before,
 *::after {
   box-sizing: border-box;
+}
+
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+.skip-link {
+  position: fixed;
+  top: -100px;
+  left: 1rem;
+  z-index: 100;
+  background: var(--accent-gold);
+  color: #18181b;
+  border: 2px solid #18181b;
+  border-radius: 6px;
+  padding: 0.45rem 0.9rem;
+  font-weight: 700;
+  text-decoration: none;
+  box-shadow: 3px 3px 0 #18181b;
+}
+
+.skip-link:focus {
+  top: 0.75rem;
+}
+
+:focus-visible {
+  outline: 3px solid var(--accent-gold);
+  outline-offset: 2px;
 }
 
 html {
@@ -205,14 +241,17 @@ code {
   box-shadow: 0 4px 20px rgba(0, 0, 0, 0.45);
   transform: translateY(-110%);
   opacity: 0;
+  visibility: hidden;
   pointer-events: none;
-  transition: transform 240ms cubic-bezier(0.22, 1, 0.36, 1), opacity 200ms ease;
+  transition: transform 240ms cubic-bezier(0.22, 1, 0.36, 1), opacity 200ms ease, visibility 0s linear 240ms;
 }
 
 .top-nav.is-visible {
   transform: translateY(0);
   opacity: 1;
+  visibility: visible;
   pointer-events: auto;
+  transition: transform 240ms cubic-bezier(0.22, 1, 0.36, 1), opacity 200ms ease, visibility 0s linear 0s;
 }
 
 .nav-inner {
@@ -323,10 +362,10 @@ code {
 /* Transparent hotspot aligned over the "LET'S BUILD ->" button inside the header artwork */
 .hero-art-hotspot {
   position: absolute;
-  left: 65%;
-  top: 50.5%;
-  width: 18.5%;
-  height: 9.5%;
+  left: 65.5%;
+  top: 51%;
+  width: 17.5%;
+  height: 8.5%;
   border-radius: 10px;
   cursor: pointer;
   transition: box-shadow 180ms ease;
@@ -405,22 +444,12 @@ code {
   }
 }
 
-.ticker-pill-shop {
-  background: var(--accent-gold);
-  color: #18181b;
-}
-
-.ticker-pill-shop:hover {
-  background: var(--cp-green);
-  color: #ffffff;
-}
-
 /* ==========================================================================
    PROJECT SECTIONS (1 through 6)
    ========================================================================== */
 .project-section {
   padding: 3.25rem 1.25rem;
-  scroll-margin-top: 72px;
+  scroll-margin-top: 84px;
 }
 
 .project-section:first-of-type {
@@ -489,7 +518,7 @@ code {
 .badge-rose   { background: var(--accent-rose); }
 .badge-teal   { background: var(--accent-teal); }
 .badge-gold   { background: var(--accent-gold); color: #18181b; }
-.badge-orange { background: #f97316; color: #ffffff; }
+.badge-orange { background: #c2410c; color: #ffffff; }
 
 .category-chip {
   display: inline-block;
@@ -800,7 +829,7 @@ code {
   white-space: nowrap;
 }
 .pano-status.ok       { background: #38bdf8; color: #18181b; }
-.pano-status.verified { background: #00c758; color: #ffffff; }
+.pano-status.verified { background: #008a3e; color: #ffffff; }
 .pano-status.paid     { background: #f5eedc; color: #16082e; }
 
 .pano-stats {
@@ -867,14 +896,14 @@ code {
 
 .cp-mock-pool {
   font-size: 0.8rem;
-  color: #00a544;
+  color: #047857;
 }
 
 .cp-mini-donate {
   display: inline-flex;
   align-items: center;
   gap: 0.35rem;
-  background: #00c758;
+  background: #008a3e;
   color: #ffffff;
   border: 2px solid #18181b;
   border-radius: 4px;
@@ -1180,7 +1209,7 @@ code {
 }
 
 .rmm-score-badge {
-  background: #fb7185;
+  background: #be123c;
   color: #ffffff;
   border: 2px solid #18181b;
   border-radius: 6px;
@@ -1475,7 +1504,7 @@ code {
   grid-template-columns: minmax(0, 1fr) auto;
   align-items: center;
   gap: 2rem;
-  background: #f97316;
+  background: #c2410c;
   border: 3px solid #18181b;
   border-radius: 12px;
   padding: 2rem 2.4rem;
@@ -1594,7 +1623,7 @@ code {
    ========================================================================== */
 .section-living-history {
   padding-top: 0;
-  padding-bottom: 13.5rem;
+  padding-bottom: 3.5rem;
 }
 
 .living-history-card {
@@ -1602,7 +1631,7 @@ code {
   grid-template-columns: minmax(0, 1fr) auto;
   align-items: center;
   gap: 2rem;
-  background: #16a34a;
+  background: #15803d;
   border: 3px solid #18181b;
   border-radius: 12px;
   padding: 2rem 2.4rem;
@@ -1683,10 +1712,10 @@ code {
 /* Transparent hotspot aligned over the centered "LET'S BUILD ->" button inside the extended footer artwork */
 .bottom-hero-hotspot {
   position: absolute;
-  left: 41.8%;
-  top: 56.2%;
-  width: 16.4%;
-  height: 6.1%;
+  left: 42.2%;
+  top: 56.8%;
+  width: 15.6%;
+  height: 4.0%;
   border-radius: 10px;
   cursor: pointer;
   transition: box-shadow 180ms ease;
@@ -1782,30 +1811,56 @@ code {
   flex-wrap: wrap;
   align-items: center;
   gap: 0.45rem;
-  font-size: 0.64rem;
-  color: #71717a;
+  font-size: 0.72rem;
+  color: #a1a1aa;
 }
 
 .footer-legal-links a {
-  color: #71717a;
+  color: #cbd5e1;
   text-decoration: underline;
   text-underline-offset: 2px;
 }
 
 .footer-legal-links a:hover {
-  color: #a1a1aa;
+  color: var(--accent-gold);
 }
 
 .footer-disclaimer {
   margin: 0;
-  font-size: 0.6rem;
-  line-height: 1.4;
-  color: #6b7280;
+  font-size: 0.68rem;
+  line-height: 1.45;
+  color: #94a3b8;
 }
 
 /* ==========================================================================
    RESPONSIVE BREAKPOINTS
    ========================================================================== */
+@media (max-width: 1120px) {
+  .mobile-menu-btn {
+    display: inline-flex;
+  }
+
+  .nav-links {
+    display: none;
+    position: absolute;
+    top: 100%;
+    left: 0;
+    right: 0;
+    background: #0b0e24;
+    border-bottom: 3px solid #18181b;
+    padding: 1rem 1.25rem;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 0.65rem;
+    max-height: calc(100dvh - 60px);
+    overflow-y: auto;
+  }
+
+  .nav-links.open {
+    display: flex;
+  }
+}
+
 @media (max-width: 960px) {
   .project-card,
   .contact-card {
@@ -1833,28 +1888,6 @@ code {
   .project-card.layout-reverse .project-copy,
   .project-card.layout-reverse .project-visual {
     order: initial;
-  }
-
-  .mobile-menu-btn {
-    display: inline-flex;
-  }
-
-  .nav-links {
-    display: none;
-    position: absolute;
-    top: 100%;
-    left: 0;
-    right: 0;
-    background: #0b0e24;
-    border-bottom: 3px solid #18181b;
-    padding: 1rem 1.25rem;
-    flex-direction: column;
-    align-items: flex-start;
-    gap: 0.65rem;
-  }
-
-  .nav-links.open {
-    display: flex;
   }
 }
 
@@ -1887,10 +1920,14 @@ code {
     width: 92%;
   }
 
-  .project-card,
-  .contact-card {
+  .project-card {
     padding: 1.15rem;
     box-shadow: 5px 5px 0 var(--card-shadow, #38bdf8);
+  }
+
+  .contact-card {
+    padding: 1.15rem;
+    box-shadow: 5px 5px 0 var(--accent-gold);
   }
 
   .extension-cta-card {
@@ -1921,7 +1958,7 @@ code {
   }
 
   .section-living-history {
-    padding-bottom: 9rem;
+    padding-bottom: 2.5rem;
   }
 
   .pano-body,
@@ -1951,10 +1988,6 @@ code {
     margin-left: 0;
   }
 
-  .contact-card {
-    box-shadow: 5px 5px 0 var(--accent-gold);
-  }
-
   .pano-stats {
     grid-template-columns: 1fr;
   }
@@ -1962,5 +1995,25 @@ code {
   .footer-inner {
     flex-direction: column;
     align-items: flex-start;
+  }
+}
+
+@media (max-width: 380px) {
+  .feature-chips {
+    grid-template-columns: 1fr;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
   }
 }

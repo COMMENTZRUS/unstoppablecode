@@ -1,4 +1,4 @@
-export const SUPPORT_EMAIL = "hello@unstoppablecode.com";
+export const SUPPORT_EMAIL = "unstoppablecodeventurestudio@gmail.com";
 
 /**
  * Serverless Printful API bridge (Printful API token is stored securely in Vercel env secrets).

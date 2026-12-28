@@ -168,7 +168,7 @@ document.addEventListener("DOMContentLoaded", () => {
   const copyEmailBtn = document.getElementById("copyEmailBtn");
   if (copyEmailBtn) {
     copyEmailBtn.addEventListener("click", async () => {
-      const email = "hello@unstoppablecode.com";
+      const email = "unstoppablecodeventurestudio@gmail.com";
       let copied = false;
       try {
         if (navigator.clipboard && navigator.clipboard.writeText) {
@@ -260,7 +260,7 @@ document.addEventListener("DOMContentLoaded", () => {
 
       const configuredEndpoint = (contactForm.getAttribute("data-form-endpoint") || "").trim();
       if (!configuredEndpoint) {
-        formFeedback.textContent = "Contact service unavailable — please email hello@unstoppablecode.com directly.";
+        formFeedback.textContent = "Contact service unavailable — please email unstoppablecodeventurestudio@gmail.com directly.";
         formFeedback.className = "form-feedback error";
         return;
       }
@@ -300,7 +300,7 @@ document.addEventListener("DOMContentLoaded", () => {
         formFeedback.textContent =
           err instanceof Error && err.message && !err.message.startsWith("Request failed")
             ? err.message
-            : "Couldn't send right now — please email hello@unstoppablecode.com directly.";
+            : "Couldn't send right now — please email unstoppablecodeventurestudio@gmail.com directly.";
         formFeedback.className = "form-feedback error";
       } finally {
         if (submitBtn) submitBtn.disabled = false;

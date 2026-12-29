@@ -1348,8 +1348,8 @@ code {
    AI HOLLYWOOD DROP LIST (Email Retargeting)
    ========================================================================== */
 .section-drop-list {
-  padding-top: 1rem;
-  padding-bottom: 1.5rem;
+  padding-top: 0;
+  padding-bottom: 3.5rem;
 }
 
 .drop-list-card {
@@ -1741,7 +1741,7 @@ code {
    ========================================================================== */
 .section-living-history {
   padding-top: 0;
-  padding-bottom: 3.5rem;
+  padding-bottom: 2.75rem;
 }
 
 .living-history-card {
@@ -2072,11 +2072,12 @@ code {
   }
 
   .section-extension-cta,
-  .section-og-nft {
+  .section-og-nft,
+  .section-living-history {
     padding-bottom: 2rem;
   }
 
-  .section-living-history {
+  .section-drop-list {
     padding-bottom: 2.5rem;
   }
 

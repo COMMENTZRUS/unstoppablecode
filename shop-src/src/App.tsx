@@ -244,6 +244,7 @@ function trackShopEvent(eventName: string, params?: Record<string, unknown>) {
   const w = window as unknown as {
     gtag?: (cmd: string, name: string, data?: Record<string, unknown>) => void;
     clarity?: (cmd: string, name: string) => void;
+    ucRetarget?: (name: string, data?: Record<string, unknown>) => void;
   };
   if (typeof w.gtag === "function") {
     w.gtag("event", eventName, { ...params, transport_type: "beacon" });
@@ -251,11 +252,15 @@ function trackShopEvent(eventName: string, params?: Record<string, unknown>) {
   if (typeof w.clarity === "function") {
     w.clarity("event", eventName);
   }
+  if (typeof w.ucRetarget === "function") {
+    w.ucRetarget(eventName, params);
+  }
 }
 
 function trackVirtualPageView(title: string) {
   const w = window as unknown as {
     gtag?: (cmd: string, name: string, data?: Record<string, unknown>) => void;
+    ucRetarget?: (name: string, data?: Record<string, unknown>) => void;
   };
   if (typeof w.gtag === "function") {
     const safeUrl = new URL(window.location.href);
@@ -267,6 +272,9 @@ function trackVirtualPageView(title: string) {
       page_location: safeUrl.toString(),
       page_path: `${safeUrl.pathname}${safeUrl.search}`,
     });
+  }
+  if (typeof w.ucRetarget === "function") {
+    w.ucRetarget("page_view", { title });
   }
 }
 
@@ -325,6 +333,11 @@ export default function App() {
   const [promoInput, setPromoInput] = useState("");
   const [appliedPromo, setAppliedPromo] = useState<PromoCodeConfig | null>(() => loadSavedPromo());
   const [promoError, setPromoError] = useState<string | null>(null);
+  const [dropEmail, setDropEmail] = useState("");
+  const [dropHoney, setDropHoney] = useState("");
+  const [dropSubmitting, setDropSubmitting] = useState(false);
+  const [dropMessage, setDropMessage] = useState<string | null>(null);
+  const [dropError, setDropError] = useState<string | null>(null);
   const [orderSuccess, setOrderSuccess] = useState<{
     orderId: string;
     printfulOrderId?: number;
@@ -703,6 +716,47 @@ export default function App() {
     setAppliedPromo(null);
     setPromoError(null);
     setStatusError(null);
+  };
+
+  const handleDropListSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setDropError(null);
+    setDropMessage(null);
+    const email = dropEmail.trim();
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email)) {
+      setDropError("Please enter a valid email address.");
+      return;
+    }
+    setDropSubmitting(true);
+    try {
+      const res = await fetch(`${PRINTFUL_API_BASE}/api/subscribe`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          email,
+          source: isEbooksView ? "ebooks_drop_list" : "shop_drop_list",
+          page: window.location.pathname,
+          _honey: dropHoney,
+        }),
+      });
+      const data = (await res.json().catch(() => ({}))) as {
+        ok?: boolean;
+        message?: string;
+        error?: string;
+      };
+      if (!res.ok || !data.ok) {
+        throw new Error(data.error || "Could not join drop list right now.");
+      }
+      setDropEmail("");
+      setDropMessage(data.message || "You're on the list! Watch your inbox for new drops.");
+      trackShopEvent("generate_lead", {
+        source: isEbooksView ? "ebooks_drop_list" : "shop_drop_list",
+      });
+    } catch (err) {
+      setDropError(err instanceof Error ? err.message : "Could not join drop list right now.");
+    } finally {
+      setDropSubmitting(false);
+    }
   };
 
   const hasSolanaTreasury = Boolean(TREASURY_WALLET_SOLANA.trim());
@@ -2015,6 +2069,61 @@ export default function App() {
           </main>
         </>
       )}
+
+      {/* Email Retargeting / Drop List Banner */}
+      <section className="drop-list-section" aria-label="Join the AI Hollywood Drop List">
+        <div className="drop-list-card">
+          <div className="drop-list-copy">
+            <span className="order-badge badge-gold">⚡ EARLY ACCESS &amp; DROPS</span>
+            <h2 className="drop-list-title">Get First Dibs on New Drops &amp; Releases</h2>
+            <p className="drop-list-desc">
+              Join the Unstoppable Code drop list for limited merch restocks, new e-books, and AI Hollywood studio launches. Zero spam — opt out anytime.
+            </p>
+          </div>
+          <form className="drop-list-form" onSubmit={handleDropListSubmit} noValidate>
+            <input
+              type="text"
+              name="_honey"
+              value={dropHoney}
+              onChange={(e) => setDropHoney(e.target.value)}
+              style={{ display: "none" }}
+              tabIndex={-1}
+              autoComplete="off"
+              aria-hidden="true"
+            />
+            <div className="drop-list-row">
+              <input
+                type="email"
+                name="email"
+                autoComplete="email"
+                aria-label="Email address for drop alerts"
+                className="drop-list-input"
+                placeholder="you@domain.com"
+                value={dropEmail}
+                onChange={(e) => {
+                  setDropEmail(e.target.value);
+                  if (dropError) setDropError(null);
+                }}
+                required
+              />
+              <button type="submit" className="cp-btn" disabled={dropSubmitting}>
+                <span className="cp-btn-badge" aria-hidden="true">→</span>
+                <span>{dropSubmitting ? "Joining..." : "Join Drop List"}</span>
+              </button>
+            </div>
+            {dropMessage && (
+              <div className="drop-list-feedback ok" role="status">
+                ✓ {dropMessage}
+              </div>
+            )}
+            {dropError && (
+              <div className="drop-list-feedback err" role="alert">
+                {dropError}
+              </div>
+            )}
+          </form>
+        </div>
+      </section>
 
       {/* Footer */}
       <footer className="shop-footer">

@@ -293,6 +293,9 @@ document.addEventListener("DOMContentLoaded", () => {
         }
 
         trackCtaEvent("contact_form_submit", project, configuredEndpoint);
+        if (typeof window.ucRetarget === "function") {
+          window.ucRetarget("generate_lead", { source: "contact_form", event_label: project });
+        }
         formFeedback.textContent = `Thanks, ${name}! Your message for ${project} has been sent.`;
         formFeedback.className = "form-feedback";
         contactForm.reset();
@@ -309,7 +312,84 @@ document.addEventListener("DOMContentLoaded", () => {
     });
   }
 
-  // 5. Named CTA & Button Click Tracking (GA4 + Microsoft Clarity)
+  // 5. Email Drop List Signup (Email Retargeting -> /api/subscribe + FTDP + Pixels)
+  const dropListForm = document.getElementById("dropListForm");
+  const dropListFeedback = document.getElementById("dropListFeedback");
+
+  if (dropListForm && dropListFeedback) {
+    dropListForm.addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const emailInput = document.getElementById("dropListEmail");
+      const honeyInput = dropListForm.querySelector('input[name="_honey"]');
+      const submitBtn = dropListForm.querySelector('button[type="submit"]');
+      const submitLabel = submitBtn ? submitBtn.querySelector("span:last-child") : null;
+
+      const email = emailInput ? emailInput.value.trim() : "";
+      const honey = honeyInput ? honeyInput.value.trim() : "";
+
+      if (emailInput) emailInput.removeAttribute("aria-invalid");
+
+      if (honey) {
+        dropListFeedback.textContent = "✓ You're on the list!";
+        dropListFeedback.className = "form-feedback";
+        dropListForm.reset();
+        return;
+      }
+
+      if (!EMAIL_RE.test(email)) {
+        if (emailInput) {
+          emailInput.setAttribute("aria-invalid", "true");
+          emailInput.focus();
+        }
+        dropListFeedback.textContent = "Please enter a valid email address.";
+        dropListFeedback.className = "form-feedback error";
+        return;
+      }
+
+      const endpoint = (dropListForm.getAttribute("data-subscribe-endpoint") || "").trim();
+      if (submitBtn) submitBtn.disabled = true;
+      if (submitLabel) submitLabel.textContent = "Joining...";
+      dropListFeedback.textContent = "Adding you to the drop list...";
+      dropListFeedback.className = "form-feedback";
+
+      try {
+        const res = await fetch(endpoint, {
+          method: "POST",
+          headers: { "Content-Type": "application/json", Accept: "application/json" },
+          signal: AbortSignal.timeout(8_000),
+          body: JSON.stringify({
+            email,
+            source: "homepage_drop_list",
+            page: window.location.pathname,
+            _honey: honey,
+          }),
+        });
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok || !data.ok) {
+          throw new Error(data.error || "Could not save your signup right now.");
+        }
+
+        trackCtaEvent("generate_lead", "homepage_drop_list", endpoint);
+        if (typeof window.ucRetarget === "function") {
+          window.ucRetarget("generate_lead", { source: "homepage_drop_list" });
+        }
+        dropListFeedback.textContent = `✓ ${data.message || "You're on the list!"}`;
+        dropListFeedback.className = "form-feedback";
+        dropListForm.reset();
+      } catch (err) {
+        dropListFeedback.textContent =
+          err instanceof Error && err.message
+            ? err.message
+            : "Could not join right now — please try again in a moment.";
+        dropListFeedback.className = "form-feedback error";
+      } finally {
+        if (submitBtn) submitBtn.disabled = false;
+        if (submitLabel) submitLabel.textContent = "Join Drop List";
+      }
+    });
+  }
+
+  // 6. Named CTA & Button Click Tracking (GA4 + Microsoft Clarity)
   document.querySelectorAll("[data-track-event]").forEach((el) => {
     el.addEventListener("click", () => {
       const eventName = el.getAttribute("data-track-event");

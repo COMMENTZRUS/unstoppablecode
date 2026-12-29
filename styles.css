@@ -1345,6 +1345,68 @@ code {
 }
 
 /* ==========================================================================
+   AI HOLLYWOOD DROP LIST (Email Retargeting)
+   ========================================================================== */
+.section-drop-list {
+  padding-top: 1rem;
+  padding-bottom: 1.5rem;
+}
+
+.drop-list-card {
+  display: grid;
+  grid-template-columns: minmax(0, 1.05fr) minmax(0, 0.95fr);
+  align-items: center;
+  gap: 2rem;
+  background: #ffffff;
+  border: 3px solid #18181b;
+  border-radius: 12px;
+  padding: 2rem 2.4rem;
+  box-shadow: 8px 8px 0 var(--accent-sky);
+}
+
+.drop-list-copy {
+  min-width: 0;
+}
+
+.drop-list-title {
+  margin: 0 0 0.45rem;
+  font-size: clamp(1.45rem, 2.5vw, 1.9rem);
+  line-height: 1.2;
+  color: #18181b;
+}
+
+.drop-list-desc {
+  margin: 0;
+  font-size: 0.95rem;
+  color: var(--ink-muted);
+}
+
+.drop-list-form {
+  display: flex;
+  flex-direction: column;
+  gap: 0.6rem;
+}
+
+.drop-list-row {
+  display: flex;
+  gap: 0.65rem;
+  flex-wrap: wrap;
+}
+
+.drop-list-row input {
+  flex: 1 1 200px;
+  min-width: 0;
+  background: #fefce8;
+  color: #18181b;
+  border: 2px solid #18181b;
+  border-radius: 6px;
+  padding: 0.6rem 0.75rem;
+  font-size: 0.92rem;
+  font-weight: 700;
+  box-shadow: 2px 2px 0 #18181b;
+}
+
+/* ==========================================================================
    SECTION 7: CONTACT US
    ========================================================================== */
 .section-contact {
@@ -1863,10 +1925,11 @@ code {
 
 @media (max-width: 960px) {
   .project-card,
-  .contact-card {
+  .contact-card,
+  .drop-list-card {
     grid-template-columns: minmax(0, 1fr);
     padding: 1.6rem;
-    gap: 1.75rem;
+    gap: 1.5rem;
   }
 
   .extension-cta-card,

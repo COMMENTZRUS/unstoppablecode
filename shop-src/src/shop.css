@@ -1845,6 +1845,85 @@ code {
   }
 }
 
+/* Email Retargeting / Drop List Banner */
+.drop-list-section {
+  max-width: 1120px;
+  width: 92%;
+  margin: 0 auto 2.5rem;
+}
+
+.drop-list-card {
+  display: grid;
+  grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr);
+  align-items: center;
+  gap: 1.5rem;
+  background: #ffffff;
+  color: #18181b;
+  border: 3px solid #18181b;
+  border-radius: 12px;
+  padding: 1.5rem 1.75rem;
+  box-shadow: 7px 7px 0 var(--gold);
+}
+
+.drop-list-title {
+  margin: 0.45rem 0 0.35rem;
+  font-size: clamp(1.15rem, 2.2vw, 1.45rem);
+  line-height: 1.2;
+  color: #18181b;
+}
+
+.drop-list-desc {
+  margin: 0;
+  font-size: 0.86rem;
+  color: var(--muted);
+}
+
+.drop-list-form {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+}
+
+.drop-list-row {
+  display: flex;
+  gap: 0.55rem;
+  flex-wrap: wrap;
+}
+
+.drop-list-input {
+  flex: 1 1 200px;
+  min-width: 0;
+  background: #fefce8;
+  color: #18181b;
+  border: 2px solid #18181b;
+  border-radius: 6px;
+  padding: 0.55rem 0.75rem;
+  font-size: 0.9rem;
+  font-weight: 700;
+  box-shadow: 2px 2px 0 #18181b;
+}
+
+.drop-list-feedback {
+  font-size: 0.82rem;
+  font-weight: 900;
+}
+
+.drop-list-feedback.ok {
+  color: #166534;
+}
+
+.drop-list-feedback.err {
+  color: #b91c1c;
+}
+
+@media (max-width: 820px) {
+  .drop-list-card {
+    grid-template-columns: minmax(0, 1fr);
+    padding: 1.25rem;
+    box-shadow: 5px 5px 0 var(--gold);
+  }
+}
+
 /* Footer */
 .shop-footer {
   padding: 1.5rem 1.25rem 2.25rem;

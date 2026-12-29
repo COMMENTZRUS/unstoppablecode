@@ -44,6 +44,26 @@
         y=l.getElementsByTagName(r)[0];y.parentNode.insertBefore(t,y);
     })(window, document, "clarity", "script", "zu7s86611j");
   </script>
+  <script src="/retargeting.js?v=1"></script>
+  <!-- Fair Trade Data Protocol v1.7.0 — Unstoppable Code (Free Compliance Suite + 100% USDC, Zero PII) -->
+  <script src="https://fairtradedata.org/sdk/ftdp-snippet.js"></script>
+  <script>
+    FTDP.init({
+      endpoint: "https://ftdp-node-production.up.railway.app",
+      deploymentId: (window.UC_RETARGETING_CONFIG && window.UC_RETARGETING_CONFIG.ftdpDeploymentId) || "0xc23082c9f333ba6346fa5fd950b934439e171832921c08697ad766498acd2221",
+      namespace: "unstoppablecode.com",
+      consentFlags: "11",
+      payoutRail: "solana-usdc",
+      contributorSolanaWallet: "4s35d4zUFAv1kkRtP1rCE2cvoGW2Aca9W9aM4atRbBpU",
+      autoCapture: { pageViews: true, clicks: true, scrollDepth: true, forms: true, cookies: true },
+      compliance: {
+        plan: "free-community",
+        policyVersion: "2026-04",
+        jurisdiction: "AUTO",
+        defaultListSlug: "default-contacts"
+      }
+    });
+  </script>
 </head>
 <body>
   <div id="root"></div>

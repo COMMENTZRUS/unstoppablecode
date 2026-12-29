@@ -292,7 +292,7 @@ document.addEventListener("DOMContentLoaded", () => {
           throw new Error(data.error || `Request failed (HTTP ${res.status})`);
         }
 
-        if (data.useBrowserRelay) {
+        if (data.useBrowserRelay && EMAIL_RE.test(email)) {
           try {
             await fetch("https://formsubmit.co/ajax/d3570ff12ff620571ce103051404893a", {
               method: "POST",
@@ -306,7 +306,7 @@ document.addEventListener("DOMContentLoaded", () => {
                 email,
                 project,
                 message,
-                _subject: `[Unstoppable Code] ${project} — from ${name}`,
+                _subject: `[Unstoppable Code] ${project} — from ${name} (${email})`,
                 _replyto: email,
                 _template: "table",
                 _captcha: "false",
@@ -475,12 +475,13 @@ document.addEventListener("DOMContentLoaded", () => {
           throw new Error(relayResult.data?.error || ftdpResult.error || "Could not save your signup right now.");
         }
 
-        if (relayResult.data?.useBrowserRelay) {
+        if (relayResult.data?.useBrowserRelay && EMAIL_RE.test(email)) {
           fetch("https://formsubmit.co/ajax/d3570ff12ff620571ce103051404893a", {
             method: "POST",
             headers: { "Content-Type": "application/json", Accept: "application/json" },
             body: JSON.stringify({
               list: "AI Hollywood Drop & Updates List",
+              email,
               subscriber_email: email,
               source: "homepage_drop_list",
               page: window.location.pathname,

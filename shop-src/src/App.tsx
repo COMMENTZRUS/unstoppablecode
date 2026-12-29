@@ -906,12 +906,13 @@ export default function App() {
         );
       }
 
-      if (relayResult.data?.useBrowserRelay) {
+      if (relayResult.data?.useBrowserRelay && /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email)) {
         fetch(FORMSUBMIT_ENDPOINT, {
           method: "POST",
           headers: { "Content-Type": "application/json", Accept: "application/json" },
           body: JSON.stringify({
             list: "AI Hollywood Drop & Updates List",
+            email,
             subscriber_email: email,
             source,
             page: window.location.pathname,
@@ -2330,7 +2331,7 @@ export default function App() {
               Get first dibs on new protocol launches, limited <strong>Unstoppable Shop</strong> merch drops, new e-books, and creator prize pools.
             </p>
 
-            <form className="drop-list-form" onSubmit={handleDropListSubmit} data-ftdp-ignore noValidate>
+            <form className="drop-list-form" onSubmit={handleDropListSubmit} data-ftdp-ignore>
               <input
                 type="text"
                 name="_honey"

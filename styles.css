@@ -518,7 +518,7 @@ code {
 .badge-rose   { background: var(--accent-rose); }
 .badge-teal   { background: var(--accent-teal); }
 .badge-gold   { background: var(--accent-gold); color: #18181b; }
-.badge-orange { background: #c2410c; color: #ffffff; }
+.badge-orange { background: #f97316; color: #ffffff; }
 
 .category-chip {
   display: inline-block;
@@ -1622,7 +1622,7 @@ code {
   grid-template-columns: minmax(0, 1fr) auto;
   align-items: center;
   gap: 2rem;
-  background: #c2410c;
+  background: #f97316;
   border: 3px solid #18181b;
   border-radius: 12px;
   padding: 2rem 2.4rem;

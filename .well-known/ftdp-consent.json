@@ -1,0 +1,58 @@
+{
+  "schema": "ftdp-consent-manifest.v1",
+  "domain": "unstoppablecode.com",
+  "deploymentId": "0xc23082c9f333ba6346fa5fd950b934439e171832921c08697ad766498acd2221",
+  "tier": "free-community",
+  "policyVersion": "2026-04-v1",
+  "policyHash": "0xc3cbfa1a23ac95d8c0b4c48748af065316dd2c1c3a72f4110a4b3d0a7b7b0cdd",
+  "allowedPurposes": [
+    "marketing_email",
+    "analytics",
+    "advertising_verified",
+    "data_union",
+    "product_updates"
+  ],
+  "jurisdictions": [
+    "GDPR",
+    "CCPA",
+    "TCPA",
+    "EU_AI_ACT",
+    "GLOBAL"
+  ],
+  "headers": [
+    "X-FTDP-Consent-Proof",
+    "X-FTDP-Receipt",
+    "X-FTDP-Manifest"
+  ],
+  "zeroPiiPublicProofs": true,
+  "revocationSlaSeconds": 60,
+  "subProcessors": [
+    {
+      "id": "ftdp",
+      "name": "Fair Trade Data Protocol",
+      "role": "compliance_and_zk_validium",
+      "supportsSignedAck": true
+    },
+    {
+      "id": "panorama",
+      "name": "Panorama Protocol",
+      "role": "zero_cookie_retargeting_and_settlement",
+      "supportsSignedAck": true
+    },
+    {
+      "id": "unstoppablecode-shop-api",
+      "name": "Unstoppable Code Storefront & Drop List API",
+      "role": "order_fulfillment_and_drop_alerts",
+      "supportsSignedAck": true
+    }
+  ],
+  "endpoints": {
+    "ftdpNode": "https://ftdp-node-production.up.railway.app",
+    "verifyProof": "https://ftdp-node-production.up.railway.app/v1/compliance/proofs/{consentProofHash}/verify",
+    "verifyRevocationCert": "https://ftdp-node-production.up.railway.app/v1/compliance/revocations/{revocationProofHash}/certificate",
+    "forceRevokePrepare": "https://ftdp-node-production.up.railway.app/v1/consent/force-revoke/prepare",
+    "legalText": "https://ftdp-node-production.up.railway.app/v1/compliance/legal-text",
+    "tiers": "https://ftdp-node-production.up.railway.app/v1/compliance/tiers"
+  },
+  "updatedAtIso": "2026-12-29T00:00:00.000Z"
+}

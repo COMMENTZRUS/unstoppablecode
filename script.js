@@ -312,9 +312,65 @@ document.addEventListener("DOMContentLoaded", () => {
     });
   }
 
-  // 5. Email Drop List Signup (Email Retargeting -> /api/subscribe + FTDP + Pixels)
+  // 5. Email Drop List Signup (FTDP `default-contacts` Opt-In + /api/subscribe Backup + Retargeting)
   const dropListForm = document.getElementById("dropListForm");
   const dropListFeedback = document.getElementById("dropListFeedback");
+  const dropListConsent = document.getElementById("dropListConsent");
+  const dropListLegalNotice = document.getElementById("dropListLegalNotice");
+  const dropListJurisdictionBadge = document.getElementById("dropListJurisdictionBadge");
+  const dropListRevokeBtn = document.getElementById("dropListRevokeBtn");
+  let activeDropLegalText = "";
+
+  if (dropListLegalNotice && typeof window.ucGetFtdpLegalWording === "function") {
+    window.ucGetFtdpLegalWording()
+      .then((wording) => {
+        if (!wording) return;
+        if (wording.optInText) {
+          activeDropLegalText = wording.optInText;
+          dropListLegalNotice.textContent = wording.optInText;
+        }
+        if (dropListJurisdictionBadge && wording.jurisdiction) {
+          dropListJurisdictionBadge.textContent = `FTDP Zero-PII · ${wording.jurisdiction} ${wording.version || "2026-04-v1"}`;
+        }
+      })
+      .catch(() => {});
+  }
+
+  if (dropListRevokeBtn && dropListFeedback) {
+    dropListRevokeBtn.addEventListener("click", async () => {
+      const emailInput = document.getElementById("dropListEmail");
+      const email = emailInput ? emailInput.value.trim() : "";
+      if (!EMAIL_RE.test(email)) {
+        if (emailInput) {
+          emailInput.setAttribute("aria-invalid", "true");
+          emailInput.focus();
+        }
+        dropListFeedback.textContent = "Enter your email above first, then click Opt out.";
+        dropListFeedback.className = "form-feedback error";
+        return;
+      }
+      dropListRevokeBtn.disabled = true;
+      dropListFeedback.textContent = "Recording zero-PII opt-out receipt...";
+      dropListFeedback.className = "form-feedback";
+      try {
+        if (typeof window.ucRevokeDropOptIn !== "function") {
+          throw new Error("Opt-out helper is still loading — please try again.");
+        }
+        await window.ucRevokeDropOptIn(email);
+        dropListFeedback.textContent = "✓ Opt-out recorded in FTDP (hashed suppression active — zero raw email sent).";
+        dropListFeedback.className = "form-feedback";
+        if (emailInput) emailInput.value = "";
+      } catch (err) {
+        dropListFeedback.textContent =
+          err instanceof Error && err.message
+            ? err.message
+            : "Could not process opt-out right now — email unstoppablecodeventurestudio@gmail.com.";
+        dropListFeedback.className = "form-feedback error";
+      } finally {
+        dropListRevokeBtn.disabled = false;
+      }
+    });
+  }
 
   if (dropListForm && dropListFeedback) {
     dropListForm.addEventListener("submit", async (e) => {
@@ -346,34 +402,63 @@ document.addEventListener("DOMContentLoaded", () => {
         return;
       }
 
+      if (dropListConsent && !dropListConsent.checked) {
+        dropListConsent.focus();
+        dropListFeedback.textContent = "Please check the opt-in consent box above to join the drop list.";
+        dropListFeedback.className = "form-feedback error";
+        return;
+      }
+
       const endpoint = (dropListForm.getAttribute("data-subscribe-endpoint") || "").trim();
       if (submitBtn) submitBtn.disabled = true;
       if (submitLabel) submitLabel.textContent = "Joining...";
-      dropListFeedback.textContent = "Adding you to the drop list...";
+      dropListFeedback.textContent = "Recording FTDP consent & adding you to the drop list...";
       dropListFeedback.className = "form-feedback";
 
       try {
-        const res = await fetch(endpoint, {
-          method: "POST",
-          headers: { "Content-Type": "application/json", Accept: "application/json" },
-          signal: AbortSignal.timeout(8_000),
-          body: JSON.stringify({
-            email,
-            source: "homepage_drop_list",
-            page: window.location.pathname,
-            _honey: honey,
-          }),
-        });
-        const data = await res.json().catch(() => ({}));
-        if (!res.ok || !data.ok) {
-          throw new Error(data.error || "Could not save your signup right now.");
+        const ftdpPromise =
+          typeof window.ucRecordDropOptIn === "function"
+            ? window.ucRecordDropOptIn({
+                email,
+                source: "homepage_drop_list",
+                consentTextSnapshot: activeDropLegalText || undefined,
+              })
+            : Promise.resolve({ ok: false, skipped: true });
+
+        const relayPromise = endpoint
+          ? fetch(endpoint, {
+              method: "POST",
+              headers: { "Content-Type": "application/json", Accept: "application/json" },
+              signal: AbortSignal.timeout(8_000),
+              body: JSON.stringify({
+                email,
+                source: "homepage_drop_list",
+                page: window.location.pathname,
+                _honey: honey,
+              }),
+            })
+              .then(async (res) => {
+                const data = await res.json().catch(() => ({}));
+                return { ok: Boolean(res.ok && data.ok), data };
+              })
+              .catch(() => ({ ok: false, data: {} }))
+          : Promise.resolve({ ok: false, data: {} });
+
+        const [ftdpResult, relayResult] = await Promise.all([ftdpPromise, relayPromise]);
+
+        if (!ftdpResult.ok && !relayResult.ok) {
+          throw new Error(relayResult.data?.error || ftdpResult.error || "Could not save your signup right now.");
         }
 
         trackCtaEvent("generate_lead", "homepage_drop_list", endpoint);
         if (typeof window.ucRetarget === "function") {
           window.ucRetarget("generate_lead", { source: "homepage_drop_list" });
         }
-        dropListFeedback.textContent = `✓ ${data.message || "You're on the list!"}`;
+        const proofSuffix =
+          ftdpResult.ok && ftdpResult.consentProofHash
+            ? ` (FTDP receipt ${ftdpResult.consentProofHash.slice(0, 10)}…)`
+            : "";
+        dropListFeedback.textContent = `✓ ${relayResult.data?.message || "You're on the list!"}${proofSuffix}`;
         dropListFeedback.className = "form-feedback";
         dropListForm.reset();
       } catch (err) {

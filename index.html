@@ -31,7 +31,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Comic+Neue:wght@400;700&family=Comic+Relief:wght@400;700&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="styles.css?v=26" />
+  <link rel="stylesheet" href="styles.css?v=27" />
   <!-- Google tag (gtag.js) -->
   <script async src="https://www.googletagmanager.com/gtag/js?id=G-H02ZJPGLG8"></script>
   <script>
@@ -47,25 +47,28 @@
         y=l.getElementsByTagName(r)[0];y.parentNode.insertBefore(t,y);
     })(window, document, "clarity", "script", "zu7s86611j");
   </script>
-  <script src="/retargeting.js?v=1"></script>
+  <script src="/retargeting.js?v=2"></script>
   <!-- Fair Trade Data Protocol v1.7.0 — Unstoppable Code (Free Compliance Suite + 100% USDC, Zero PII) -->
-  <script src="https://fairtradedata.org/sdk/ftdp-snippet.js"></script>
+  <script src="https://fairtradedata.org/sdk/ftdp-snippet.js" crossorigin="anonymous"></script>
   <script>
-    FTDP.init({
-      endpoint: "https://ftdp-node-production.up.railway.app",
-      deploymentId: "0xc23082c9f333ba6346fa5fd950b934439e171832921c08697ad766498acd2221",
-      namespace: "unstoppablecode.com",
-      consentFlags: "11",
-      payoutRail: "solana-usdc",
-      contributorSolanaWallet: "4s35d4zUFAv1kkRtP1rCE2cvoGW2Aca9W9aM4atRbBpU",
-      autoCapture: { pageViews: true, clicks: true, scrollDepth: true, forms: true, cookies: true },
-      compliance: {
-        plan: "free-community",
-        policyVersion: "2026-04",
-        jurisdiction: "AUTO",
-        defaultListSlug: "default-contacts"
-      }
-    });
+    if (window.FTDP && typeof window.FTDP.init === "function") {
+      var gpcOn = Boolean(navigator && navigator.globalPrivacyControl === true);
+      FTDP.init({
+        endpoint: "https://ftdp-node-production.up.railway.app",
+        deploymentId: "0xc23082c9f333ba6346fa5fd950b934439e171832921c08697ad766498acd2221",
+        namespace: "unstoppablecode.com",
+        consentFlags: gpcOn ? "0" : "11",
+        payoutRail: "solana-usdc",
+        contributorSolanaWallet: "4s35d4zUFAv1kkRtP1rCE2cvoGW2Aca9W9aM4atRbBpU",
+        autoCapture: { pageViews: true, clicks: true, scrollDepth: true, forms: true, cookies: true },
+        compliance: {
+          plan: "free-community",
+          policyVersion: "2026-04-v1",
+          jurisdiction: "AUTO",
+          defaultListSlug: "default-contacts"
+        }
+      });
+    }
   </script>
 </head>
 <body>
@@ -653,6 +656,7 @@
             class="drop-list-form"
             id="dropListForm"
             data-subscribe-endpoint="https://unstoppablecode-printful-api.vercel.app/api/subscribe"
+            data-ftdp-ignore
             method="POST"
             novalidate
           >
@@ -672,7 +676,17 @@
                 <span>Join Drop List</span>
               </button>
             </div>
-            <span class="form-feedback" id="dropListFeedback" role="status" aria-live="polite"></span>
+            <label class="drop-list-consent-row" for="dropListConsent">
+              <input id="dropListConsent" name="consent" type="checkbox" required />
+              <span>
+                <span class="drop-list-legal-badge" id="dropListJurisdictionBadge">FTDP Zero-PII · 2026-04-v1</span>
+                <span id="dropListLegalNotice">I opt in to Unstoppable Code drop alerts &amp; updates (zero personal data on-chain; opt out anytime).</span>
+              </span>
+            </label>
+            <div class="drop-list-footer-row">
+              <span class="form-feedback" id="dropListFeedback" role="status" aria-live="polite"></span>
+              <button type="button" class="drop-list-revoke-btn" id="dropListRevokeBtn">Opt out / erase email</button>
+            </div>
           </form>
         </div>
       </div>

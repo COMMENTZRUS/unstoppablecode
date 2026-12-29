@@ -1406,6 +1406,62 @@ code {
   box-shadow: 2px 2px 0 #18181b;
 }
 
+.drop-list-consent-row {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.5rem;
+  font-size: 0.78rem;
+  line-height: 1.45;
+  color: #3f3f46;
+  cursor: pointer;
+}
+
+.drop-list-consent-row input[type="checkbox"] {
+  margin-top: 0.18rem;
+  width: 16px;
+  height: 16px;
+  accent-color: #18181b;
+  flex-shrink: 0;
+  cursor: pointer;
+}
+
+.drop-list-legal-badge {
+  display: inline-block;
+  margin-right: 0.4rem;
+  padding: 0.08rem 0.42rem;
+  font-size: 0.68rem;
+  font-weight: 800;
+  border-radius: 4px;
+  background: #ecfdf5;
+  color: #065f46;
+  border: 1.5px solid #065f46;
+  vertical-align: middle;
+}
+
+.drop-list-footer-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  flex-wrap: wrap;
+}
+
+.drop-list-revoke-btn {
+  background: transparent;
+  border: none;
+  padding: 0;
+  font-family: inherit;
+  font-size: 0.74rem;
+  font-weight: 700;
+  color: #52525b;
+  text-decoration: underline;
+  cursor: pointer;
+}
+
+.drop-list-revoke-btn:hover {
+  color: #18181b;
+}
+
 /* ==========================================================================
    SECTION 7: CONTACT US
    ========================================================================== */

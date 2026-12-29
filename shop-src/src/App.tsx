@@ -247,7 +247,9 @@ function trackShopEvent(eventName: string, params?: Record<string, unknown>) {
     ucRetarget?: (name: string, data?: Record<string, unknown>) => void;
   };
   if (typeof w.gtag === "function") {
-    w.gtag("event", eventName, { ...params, transport_type: "beacon" });
+    const gaParams = params ? { ...params } : {};
+    delete gaParams._suppressEmail;
+    w.gtag("event", eventName, { ...gaParams, transport_type: "beacon" });
   }
   if (typeof w.clarity === "function") {
     w.clarity("event", eventName);
@@ -335,7 +337,19 @@ export default function App() {
   const [promoError, setPromoError] = useState<string | null>(null);
   const [dropEmail, setDropEmail] = useState("");
   const [dropHoney, setDropHoney] = useState("");
+  const [dropConsent, setDropConsent] = useState(false);
+  const [dropLegal, setDropLegal] = useState<{
+    jurisdiction: string;
+    version: string;
+    optInText: string;
+  }>({
+    jurisdiction: "GLOBAL",
+    version: "2026-04-v1",
+    optInText:
+      "I opt in to Unstoppable Code drop alerts & updates (zero personal data on-chain; opt out anytime).",
+  });
   const [dropSubmitting, setDropSubmitting] = useState(false);
+  const [dropRevoking, setDropRevoking] = useState(false);
   const [dropMessage, setDropMessage] = useState<string | null>(null);
   const [dropError, setDropError] = useState<string | null>(null);
   const [orderSuccess, setOrderSuccess] = useState<{
@@ -529,6 +543,7 @@ export default function App() {
               shipping: 0,
               currency: "USD",
               payment_type: verified.paymentMethod,
+              _suppressEmail: verified.email || undefined,
               items: verified.products.map((p) => ({
                 item_id: p.id,
                 item_name: p.name,
@@ -718,6 +733,60 @@ export default function App() {
     setStatusError(null);
   };
 
+  useEffect(() => {
+    const w = window as unknown as {
+      ucGetFtdpLegalWording?: () => Promise<{
+        jurisdiction: string;
+        version: string;
+        optInText: string;
+      }>;
+    };
+    if (typeof w.ucGetFtdpLegalWording !== "function") return;
+    let cancelled = false;
+    w.ucGetFtdpLegalWording()
+      .then((res) => {
+        if (!cancelled && res && res.optInText) {
+          setDropLegal({
+            jurisdiction: res.jurisdiction || "GLOBAL",
+            version: res.version || "2026-04-v1",
+            optInText: res.optInText,
+          });
+        }
+      })
+      .catch(() => {});
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  const handleDropListRevoke = async () => {
+    setDropError(null);
+    setDropMessage(null);
+    const email = dropEmail.trim();
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email)) {
+      setDropError("Enter your email above first, then click Opt out.");
+      return;
+    }
+    const w = window as unknown as {
+      ucRevokeDropOptIn?: (em: string) => Promise<unknown>;
+    };
+    if (typeof w.ucRevokeDropOptIn !== "function") {
+      setDropError("Opt-out service is still loading — please try again in a moment.");
+      return;
+    }
+    setDropRevoking(true);
+    try {
+      await w.ucRevokeDropOptIn(email);
+      setDropEmail("");
+      setDropConsent(false);
+      setDropMessage("Opt-out recorded in FTDP (hashed suppression active — zero raw email sent).");
+    } catch (err) {
+      setDropError(err instanceof Error ? err.message : "Could not process opt-out right now.");
+    } finally {
+      setDropRevoking(false);
+    }
+  };
+
   const handleDropListSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setDropError(null);
@@ -727,31 +796,71 @@ export default function App() {
       setDropError("Please enter a valid email address.");
       return;
     }
+    if (!dropConsent) {
+      setDropError("Please check the opt-in consent box below to join the drop list.");
+      return;
+    }
     setDropSubmitting(true);
     try {
-      const res = await fetch(`${PRINTFUL_API_BASE}/api/subscribe`, {
+      const source = isEbooksView ? "ebooks_drop_list" : "shop_drop_list";
+      const w = window as unknown as {
+        ucRecordDropOptIn?: (opts: {
+          email: string;
+          source: string;
+          consentTextSnapshot?: string;
+        }) => Promise<{ ok: boolean; consentProofHash?: string; error?: string }>;
+      };
+
+      type FtdpOptInRes = { ok: boolean; consentProofHash?: string; error?: string };
+      const ftdpPromise: Promise<FtdpOptInRes> =
+        typeof w.ucRecordDropOptIn === "function"
+          ? w.ucRecordDropOptIn({
+              email,
+              source,
+              consentTextSnapshot: dropLegal.optInText,
+            })
+          : Promise.resolve({ ok: false });
+
+      const relayPromise = fetch(`${PRINTFUL_API_BASE}/api/subscribe`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           email,
-          source: isEbooksView ? "ebooks_drop_list" : "shop_drop_list",
+          source,
           page: window.location.pathname,
           _honey: dropHoney,
         }),
-      });
-      const data = (await res.json().catch(() => ({}))) as {
-        ok?: boolean;
-        message?: string;
-        error?: string;
-      };
-      if (!res.ok || !data.ok) {
-        throw new Error(data.error || "Could not join drop list right now.");
+      })
+        .then(async (res) => {
+          const data = (await res.json().catch(() => ({}))) as {
+            ok?: boolean;
+            message?: string;
+            error?: string;
+          };
+          return { ok: Boolean(res.ok && data.ok), data };
+        })
+        .catch(() => ({ ok: false, data: {} as { message?: string; error?: string } }));
+
+      const [ftdpResult, relayResult] = await Promise.all([ftdpPromise, relayPromise]);
+
+      if (!ftdpResult.ok && !relayResult.ok) {
+        throw new Error(
+          relayResult.data?.error ||
+            ftdpResult.error ||
+            "Could not join drop list right now.",
+        );
       }
+
+      const proofSuffix =
+        ftdpResult.ok && ftdpResult.consentProofHash
+          ? ` (FTDP receipt ${ftdpResult.consentProofHash.slice(0, 10)}…)`
+          : "";
       setDropEmail("");
-      setDropMessage(data.message || "You're on the list! Watch your inbox for new drops.");
-      trackShopEvent("generate_lead", {
-        source: isEbooksView ? "ebooks_drop_list" : "shop_drop_list",
-      });
+      setDropConsent(false);
+      setDropMessage(
+        `${relayResult.data?.message || "You're on the list! Watch your inbox for new drops."}${proofSuffix}`,
+      );
+      trackShopEvent("generate_lead", { source });
     } catch (err) {
       setDropError(err instanceof Error ? err.message : "Could not join drop list right now.");
     } finally {
@@ -1154,6 +1263,7 @@ export default function App() {
         currency: "USD",
         payment_type: mode,
         printful_order_id: pfData.printfulOrderId || undefined,
+        _suppressEmail: shipping.email.trim() || undefined,
         items: purchasedItems,
       });
       trackShopEvent("shop_checkout_complete", {
@@ -2080,7 +2190,7 @@ export default function App() {
               Join the Unstoppable Code drop list for limited merch restocks, new e-books, and AI Hollywood studio launches. Zero spam — opt out anytime.
             </p>
           </div>
-          <form className="drop-list-form" onSubmit={handleDropListSubmit} noValidate>
+          <form className="drop-list-form" onSubmit={handleDropListSubmit} data-ftdp-ignore noValidate>
             <input
               type="text"
               name="_honey"
@@ -2111,16 +2221,45 @@ export default function App() {
                 <span>{dropSubmitting ? "Joining..." : "Join Drop List"}</span>
               </button>
             </div>
-            {dropMessage && (
-              <div className="drop-list-feedback ok" role="status">
-                ✓ {dropMessage}
+            <label className="drop-list-consent-row">
+              <input
+                type="checkbox"
+                checked={dropConsent}
+                onChange={(e) => {
+                  setDropConsent(e.target.checked);
+                  if (dropError) setDropError(null);
+                }}
+                required
+              />
+              <span>
+                <span className="drop-list-legal-badge">
+                  FTDP Zero-PII · {dropLegal.jurisdiction} {dropLegal.version}
+                </span>
+                <span>{dropLegal.optInText}</span>
+              </span>
+            </label>
+            <div className="drop-list-footer-row">
+              <div>
+                {dropMessage && (
+                  <div className="drop-list-feedback ok" role="status">
+                    ✓ {dropMessage}
+                  </div>
+                )}
+                {dropError && (
+                  <div className="drop-list-feedback err" role="alert">
+                    {dropError}
+                  </div>
+                )}
               </div>
-            )}
-            {dropError && (
-              <div className="drop-list-feedback err" role="alert">
-                {dropError}
-              </div>
-            )}
+              <button
+                type="button"
+                className="drop-list-revoke-btn"
+                onClick={handleDropListRevoke}
+                disabled={dropRevoking}
+              >
+                {dropRevoking ? "Recording opt-out..." : "Opt out / erase email"}
+              </button>
+            </div>
           </form>
         </div>
       </section>

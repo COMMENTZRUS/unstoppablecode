@@ -245,11 +245,28 @@ function toGaItem(product: Product, variant?: string, quantity = 1) {
   };
 }
 
+const FTDP_COMMERCE_EVENTS = new Set([
+  "view_item_list",
+  "view_item",
+  "select_item",
+  "add_to_cart",
+  "remove_from_cart",
+  "view_cart",
+  "begin_checkout",
+  "add_shipping_info",
+  "add_payment_info",
+  "purchase",
+]);
+
 function trackShopEvent(eventName: string, params?: Record<string, unknown>) {
   const w = window as unknown as {
     gtag?: (cmd: string, name: string, data?: Record<string, unknown>) => void;
     clarity?: (cmd: string, name: string) => void;
     ucRetarget?: (name: string, data?: Record<string, unknown>) => void;
+    FTDP?: {
+      trackEcommerce?: (name: string, data?: Record<string, unknown>) => Promise<unknown>;
+      track?: (name: string, data?: Record<string, unknown>) => Promise<unknown>;
+    };
   };
   if (typeof w.gtag === "function") {
     const gaParams = params ? { ...params } : {};
@@ -261,6 +278,22 @@ function trackShopEvent(eventName: string, params?: Record<string, unknown>) {
   }
   if (typeof w.ucRetarget === "function") {
     w.ucRetarget(eventName, params);
+  }
+  // Explicit zero-PII FTDP commerce funnel mirror (deduplicated against gtag in ftdp-snippet.js)
+  if (FTDP_COMMERCE_EVENTS.has(eventName) && w.FTDP) {
+    const safeParams = params ? { ...params } : {};
+    delete safeParams._suppressEmail;
+    delete safeParams.printful_order_id;
+    delete safeParams.email;
+    const call =
+      typeof w.FTDP.trackEcommerce === "function"
+        ? w.FTDP.trackEcommerce(eventName, safeParams)
+        : typeof w.FTDP.track === "function"
+          ? w.FTDP.track(eventName, safeParams)
+          : null;
+    if (call && typeof call.catch === "function") {
+      call.catch(() => {});
+    }
   }
 }
 

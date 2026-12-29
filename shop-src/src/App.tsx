@@ -62,6 +62,10 @@ const CART_STORAGE_KEY = "uc_shop_cart_v1";
 const PROMO_STORAGE_KEY = "uc_shop_promo_v1";
 const PENDING_TX_STORAGE_KEY = "uc_pending_usdc_tx_v1";
 const DOWNLOAD_TOKEN_STORAGE_KEY = "uc_dl_token_v1";
+const DROP_POPUP_DISMISSED_KEY = "uc_drop_popup_dismissed_v1";
+const DROP_LIST_SUBSCRIBED_KEY = "uc_drop_list_subscribed_v1";
+const DROP_POPUP_DELAY_MS = 40_000;
+const DROP_POPUP_COOLDOWN_MS = 7 * 24 * 60 * 60 * 1000; // 7 days
 const MAX_ITEM_QTY = 20;
 
 interface PendingUsdcTx {
@@ -352,6 +356,7 @@ export default function App() {
   const [dropRevoking, setDropRevoking] = useState(false);
   const [dropMessage, setDropMessage] = useState<string | null>(null);
   const [dropError, setDropError] = useState<string | null>(null);
+  const [dropPopupOpen, setDropPopupOpen] = useState(false);
   const [orderSuccess, setOrderSuccess] = useState<{
     orderId: string;
     printfulOrderId?: number;
@@ -456,18 +461,63 @@ export default function App() {
     }
   }, [pendingUsdcTx]);
 
-  // Escape-key handler for lightbox & cart drawer dialogs
+  const cartOpenRef = useRef(cartOpen);
+  const zoomProductRef = useRef(zoomProduct);
+  const downloadQueryRef = useRef(downloadQuery);
   useEffect(() => {
-    if (!zoomProduct && !cartOpen) return;
+    cartOpenRef.current = cartOpen;
+  }, [cartOpen]);
+  useEffect(() => {
+    zoomProductRef.current = zoomProduct;
+  }, [zoomProduct]);
+  useEffect(() => {
+    downloadQueryRef.current = downloadQuery;
+  }, [downloadQuery]);
+
+  const dismissDropPopup = useCallback(() => {
+    setDropPopupOpen(false);
+    try {
+      window.localStorage.setItem(DROP_POPUP_DISMISSED_KEY, String(Date.now()));
+    } catch {
+      // ignore storage errors
+    }
+    trackShopEvent("drop_popup_dismissed", { section: storeSection });
+  }, [storeSection]);
+
+  // Show the AI Hollywood Drop List popup after 40 seconds on the store page
+  useEffect(() => {
+    try {
+      if (window.localStorage.getItem(DROP_LIST_SUBSCRIBED_KEY) === "1") return;
+      const dismissedAt = Number(window.localStorage.getItem(DROP_POPUP_DISMISSED_KEY) || "0");
+      if (dismissedAt && Date.now() - dismissedAt < DROP_POPUP_COOLDOWN_MS) return;
+    } catch {
+      // ignore storage errors
+    }
+
+    const timerId = window.setTimeout(() => {
+      if (cartOpenRef.current || zoomProductRef.current || downloadQueryRef.current) {
+        return;
+      }
+      setDropPopupOpen(true);
+      trackShopEvent("drop_popup_shown", { delay_seconds: 40 });
+    }, DROP_POPUP_DELAY_MS);
+
+    return () => window.clearTimeout(timerId);
+  }, []);
+
+  // Escape-key handler for lightbox, drop-list popup & cart drawer dialogs
+  useEffect(() => {
+    if (!zoomProduct && !cartOpen && !dropPopupOpen) return;
     const onKeyDown = (ev: KeyboardEvent) => {
       if (ev.key === "Escape") {
         if (zoomProduct) setZoomProduct(null);
+        else if (dropPopupOpen) dismissDropPopup();
         else if (cartOpen) setCartOpen(false);
       }
     };
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
-  }, [zoomProduct, cartOpen]);
+  }, [zoomProduct, cartOpen, dropPopupOpen, dismissDropPopup]);
 
   // Verify payment & unlock gated PDF download page when arriving at ?download=1
   useEffect(() => {
@@ -878,6 +928,11 @@ export default function App() {
           : "";
       setDropEmail("");
       setDropConsent(false);
+      try {
+        window.localStorage.setItem(DROP_LIST_SUBSCRIBED_KEY, "1");
+      } catch {
+        // ignore storage errors
+      }
       setDropMessage(
         `${relayResult.data?.message || "You're on the list! Watch your inbox for new drops."}${proofSuffix}`,
       );
@@ -2201,90 +2256,6 @@ export default function App() {
         </>
       )}
 
-      {/* Email Retargeting / Drop List Banner */}
-      <section className="drop-list-section" aria-label="Join the AI Hollywood Drop List">
-        <div className="drop-list-card">
-          <div className="drop-list-copy">
-            <span className="order-badge badge-gold">⚡ EARLY ACCESS &amp; DROPS</span>
-            <h2 className="drop-list-title">Get First Dibs on New Drops &amp; Releases</h2>
-            <p className="drop-list-desc">
-              Join the Unstoppable Code drop list for limited merch restocks, new e-books, and AI Hollywood studio launches. Zero spam — opt out anytime.
-            </p>
-          </div>
-          <form className="drop-list-form" onSubmit={handleDropListSubmit} data-ftdp-ignore noValidate>
-            <input
-              type="text"
-              name="_honey"
-              value={dropHoney}
-              onChange={(e) => setDropHoney(e.target.value)}
-              style={{ display: "none" }}
-              tabIndex={-1}
-              autoComplete="off"
-              aria-hidden="true"
-            />
-            <div className="drop-list-row">
-              <input
-                type="email"
-                name="email"
-                autoComplete="email"
-                aria-label="Email address for drop alerts"
-                className="drop-list-input"
-                placeholder="you@domain.com"
-                value={dropEmail}
-                onChange={(e) => {
-                  setDropEmail(e.target.value);
-                  if (dropError) setDropError(null);
-                }}
-                required
-              />
-              <button type="submit" className="cp-btn" disabled={dropSubmitting}>
-                <span className="cp-btn-badge" aria-hidden="true">→</span>
-                <span>{dropSubmitting ? "Joining..." : "Join Drop List"}</span>
-              </button>
-            </div>
-            <label className="drop-list-consent-row">
-              <input
-                type="checkbox"
-                checked={dropConsent}
-                onChange={(e) => {
-                  setDropConsent(e.target.checked);
-                  if (dropError) setDropError(null);
-                }}
-                required
-              />
-              <span>
-                <span className="drop-list-legal-badge">
-                  FTDP Zero-PII · {dropLegal.jurisdiction} {dropLegal.version}
-                </span>
-                <span>{dropLegal.optInText}</span>
-              </span>
-            </label>
-            <div className="drop-list-footer-row">
-              <div>
-                {dropMessage && (
-                  <div className="drop-list-feedback ok" role="status">
-                    ✓ {dropMessage}
-                  </div>
-                )}
-                {dropError && (
-                  <div className="drop-list-feedback err" role="alert">
-                    {dropError}
-                  </div>
-                )}
-              </div>
-              <button
-                type="button"
-                className="drop-list-revoke-btn"
-                onClick={handleDropListRevoke}
-                disabled={dropRevoking}
-              >
-                {dropRevoking ? "Recording opt-out..." : "Opt out / erase email"}
-              </button>
-            </div>
-          </form>
-        </div>
-      </section>
-
       {/* Footer */}
       <footer className="shop-footer">
         <div className="shop-footer-inner">
@@ -2311,11 +2282,127 @@ export default function App() {
             >
               E-Books
             </a>
+            <button
+              type="button"
+              className="shop-footer-link-btn"
+              onClick={() => {
+                setDropError(null);
+                setDropPopupOpen(true);
+              }}
+            >
+              ⚡ Drop List
+            </button>
             <a href="/#contact">Support</a>
             <a href={`mailto:${SUPPORT_EMAIL}`}>Order Help</a>
           </div>
         </div>
       </footer>
+
+      {/* 40-Second AI Hollywood Drop List Popup Modal */}
+      {dropPopupOpen && (
+        <div
+          className="drop-popup-backdrop"
+          onClick={dismissDropPopup}
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="drop-popup-title"
+        >
+          <div className="drop-popup-card" onClick={(e) => e.stopPropagation()}>
+            <button
+              type="button"
+              className="drawer-close drop-popup-close"
+              onClick={dismissDropPopup}
+              aria-label="Close drop list popup"
+            >
+              ✕
+            </button>
+
+            <div className="drop-list-meta">
+              <span className="order-badge badge-gold">⚡ Early Access</span>
+              <span className="drop-list-chip">Zero Spam • Opt Out Anytime</span>
+            </div>
+
+            <h2 id="drop-popup-title" className="drop-list-title">
+              Join the AI Hollywood Drop List
+            </h2>
+            <p className="drop-list-desc">
+              Get first dibs on new protocol launches, limited <strong>Unstoppable Shop</strong> merch drops, new e-books, and creator prize pools.
+            </p>
+
+            <form className="drop-list-form" onSubmit={handleDropListSubmit} data-ftdp-ignore noValidate>
+              <input
+                type="text"
+                name="_honey"
+                value={dropHoney}
+                onChange={(e) => setDropHoney(e.target.value)}
+                style={{ display: "none" }}
+                tabIndex={-1}
+                autoComplete="off"
+                aria-hidden="true"
+              />
+              <div className="drop-list-row">
+                <input
+                  type="email"
+                  name="email"
+                  autoComplete="email"
+                  aria-label="Email address for drop alerts"
+                  className="drop-list-input"
+                  placeholder="you@domain.com"
+                  value={dropEmail}
+                  onChange={(e) => {
+                    setDropEmail(e.target.value);
+                    if (dropError) setDropError(null);
+                  }}
+                  required
+                />
+                <button type="submit" className="cp-btn" disabled={dropSubmitting}>
+                  <span className="cp-btn-badge" aria-hidden="true">→</span>
+                  <span>{dropSubmitting ? "Joining..." : "Join Drop List"}</span>
+                </button>
+              </div>
+              <label className="drop-list-consent-row">
+                <input
+                  type="checkbox"
+                  checked={dropConsent}
+                  onChange={(e) => {
+                    setDropConsent(e.target.checked);
+                    if (dropError) setDropError(null);
+                  }}
+                  required
+                />
+                <span>
+                  <span className="drop-list-legal-badge">
+                    FTDP Zero-PII · {dropLegal.jurisdiction} {dropLegal.version}
+                  </span>
+                  <span>{dropLegal.optInText}</span>
+                </span>
+              </label>
+              <div className="drop-list-footer-row">
+                <div>
+                  {dropMessage && (
+                    <div className="drop-list-feedback ok" role="status">
+                      ✓ {dropMessage}
+                    </div>
+                  )}
+                  {dropError && (
+                    <div className="drop-list-feedback err" role="alert">
+                      {dropError}
+                    </div>
+                  )}
+                </div>
+                <button
+                  type="button"
+                  className="drop-list-revoke-btn"
+                  onClick={handleDropListRevoke}
+                  disabled={dropRevoking}
+                >
+                  {dropRevoking ? "Recording opt-out..." : "Opt out / erase email"}
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
 
       {/* Image Zoom Lightbox */}
       {zoomProduct && (

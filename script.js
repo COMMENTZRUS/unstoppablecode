@@ -294,7 +294,7 @@ document.addEventListener("DOMContentLoaded", () => {
 
         if (data.useBrowserRelay) {
           try {
-            await fetch("https://formsubmit.co/ajax/unstoppablecodeventurestudio@gmail.com", {
+            await fetch("https://formsubmit.co/ajax/d3570ff12ff620571ce103051404893a", {
               method: "POST",
               headers: {
                 "Content-Type": "application/json",
@@ -476,7 +476,7 @@ document.addEventListener("DOMContentLoaded", () => {
         }
 
         if (relayResult.data?.useBrowserRelay) {
-          fetch("https://formsubmit.co/ajax/unstoppablecodeventurestudio@gmail.com", {
+          fetch("https://formsubmit.co/ajax/d3570ff12ff620571ce103051404893a", {
             method: "POST",
             headers: { "Content-Type": "application/json", Accept: "application/json" },
             body: JSON.stringify({

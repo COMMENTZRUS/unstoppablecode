@@ -1,4 +1,5 @@
 export const SUPPORT_EMAIL = "unstoppablecodeventurestudio@gmail.com";
+export const FORMSUBMIT_ENDPOINT = "https://formsubmit.co/ajax/d3570ff12ff620571ce103051404893a";
 
 /**
  * Serverless Printful API bridge (Printful API token is stored securely in Vercel env secrets).

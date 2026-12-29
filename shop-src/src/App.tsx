@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   EBOOK_PRODUCTS,
+  FORMSUBMIT_ENDPOINT,
   MERCH_PRODUCTS,
   PRINTFUL_API_BASE,
   PRODUCTS,
@@ -906,7 +907,7 @@ export default function App() {
       }
 
       if (relayResult.data?.useBrowserRelay) {
-        fetch(`https://formsubmit.co/ajax/${SUPPORT_EMAIL}`, {
+        fetch(FORMSUBMIT_ENDPOINT, {
           method: "POST",
           headers: { "Content-Type": "application/json", Accept: "application/json" },
           body: JSON.stringify({

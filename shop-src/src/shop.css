@@ -1979,32 +1979,32 @@ code {
 .drop-list-consent-row {
   display: flex;
   align-items: flex-start;
-  gap: 0.48rem;
-  font-size: 0.75rem;
+  gap: 0.42rem;
+  font-size: 0.66rem;
   line-height: 1.4;
-  color: #3f3f46;
+  color: #71717a;
   cursor: pointer;
 }
 
 .drop-list-consent-row input[type="checkbox"] {
   margin-top: 0.14rem;
-  width: 15px;
-  height: 15px;
-  accent-color: #18181b;
+  width: 13px;
+  height: 13px;
+  accent-color: #71717a;
   flex-shrink: 0;
   cursor: pointer;
 }
 
 .drop-list-legal-badge {
   display: inline-block;
-  margin-right: 0.35rem;
-  padding: 0.06rem 0.38rem;
-  font-size: 0.66rem;
-  font-weight: 900;
-  border-radius: 4px;
-  background: #ecfdf5;
-  color: #065f46;
-  border: 1.5px solid #065f46;
+  margin-right: 0.3rem;
+  padding: 0.04rem 0.3rem;
+  font-size: 0.57rem;
+  font-weight: 700;
+  border-radius: 3px;
+  background: #f4f4f5;
+  color: #71717a;
+  border: 1px solid #d4d4d8;
   vertical-align: middle;
 }
 
@@ -2021,15 +2021,15 @@ code {
   border: none;
   padding: 0;
   font-family: inherit;
-  font-size: 0.72rem;
-  font-weight: 800;
-  color: #52525b;
+  font-size: 0.65rem;
+  font-weight: 600;
+  color: #8c8c96;
   text-decoration: underline;
   cursor: pointer;
 }
 
 .drop-list-revoke-btn:hover {
-  color: #18181b;
+  color: #52525b;
 }
 
 @media (max-width: 600px) {

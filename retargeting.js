@@ -195,20 +195,26 @@
     return json && json.data ? json.data : json;
   };
 
-  // Fetch regional 2026-04-v1 legal wording (instant local FTDP fallback + live node refresh)
+  // Plain-English, legally solid consent copy (explicit opt-in, purpose, zero-PII privacy, right to erase)
+  var PLAIN_ENGLISH_OPT_IN =
+    "Yes, email me about Unstoppable Code drops, releases, and updates. Your email stays private and is never sold or shared publicly — consent is logged privately via FTDP and you can opt out or erase it anytime.";
+
+  // Fetch regional jurisdiction & policy version metadata while keeping clear plain-English copy
   window.ucGetFtdpLegalWording = async function () {
     var fallback = {
       jurisdiction: "GLOBAL",
       version: cfg.policyVersion,
-      optInText:
-        "I opt in to receive Unstoppable Code drop alerts and studio updates via email. Zero personal info is ever published on-chain, and I can opt out anytime with one click.",
+      optInText: PLAIN_ENGLISH_OPT_IN,
       optOutText:
-        "Your opt-out and erasure request is recorded immediately with a zero-PII timestamped proof receipt.",
+        "Your opt-out and erasure request is recorded immediately with a private FTDP proof receipt.",
     };
     if (window.FTDP && typeof window.FTDP.getLegalConsentText === "function") {
       try {
         var local = window.FTDP.getLegalConsentText("AUTO", "email", ["marketing_email"]);
-        if (local && local.optInText) fallback = local;
+        if (local) {
+          fallback.jurisdiction = String(local.jurisdiction || fallback.jurisdiction);
+          fallback.version = String(local.version || fallback.version);
+        }
       } catch (_) {}
     }
     try {
@@ -219,12 +225,12 @@
       if (res.ok) {
         var json = await res.json();
         var active = (json && json.active) || (json && json.data && json.data.active);
-        if (active && active.optInText) {
+        if (active) {
           return {
             jurisdiction: String(active.jurisdiction || fallback.jurisdiction),
             version: String(active.version || cfg.policyVersion),
-            optInText: String(active.optInText),
-            optOutText: String(active.optOutText || fallback.optOutText),
+            optInText: PLAIN_ENGLISH_OPT_IN,
+            optOutText: fallback.optOutText,
           };
         }
       }

@@ -355,7 +355,7 @@ document.addEventListener("DOMContentLoaded", () => {
           dropListLegalNotice.textContent = wording.optInText;
         }
         if (dropListJurisdictionBadge && wording.jurisdiction) {
-          dropListJurisdictionBadge.textContent = `FTDP Zero-PII · ${wording.jurisdiction} ${wording.version || "2026-04-v1"}`;
+          dropListJurisdictionBadge.textContent = `FTDP Private · ${wording.jurisdiction} ${wording.version || "2026-04-v1"}`;
         }
       })
       .catch(() => {});

@@ -351,7 +351,7 @@ export default function App() {
     jurisdiction: "GLOBAL",
     version: "2026-04-v1",
     optInText:
-      "I opt in to Unstoppable Code drop alerts & updates (zero personal data on-chain; opt out anytime).",
+      "Yes, email me about Unstoppable Code drops, releases, and updates. Your email stays private and is never sold or shared publicly — consent is logged privately via FTDP and you can opt out or erase it anytime.",
   });
   const [dropSubmitting, setDropSubmitting] = useState(false);
   const [dropRevoking, setDropRevoking] = useState(false);
@@ -2374,7 +2374,7 @@ export default function App() {
                 />
                 <span>
                   <span className="drop-list-legal-badge">
-                    FTDP Zero-PII · {dropLegal.jurisdiction} {dropLegal.version}
+                    FTDP Private · {dropLegal.jurisdiction} {dropLegal.version}
                   </span>
                   <span>{dropLegal.optInText}</span>
                 </span>

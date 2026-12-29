@@ -292,6 +292,31 @@ document.addEventListener("DOMContentLoaded", () => {
           throw new Error(data.error || `Request failed (HTTP ${res.status})`);
         }
 
+        if (data.useBrowserRelay) {
+          try {
+            await fetch("https://formsubmit.co/ajax/unstoppablecodeventurestudio@gmail.com", {
+              method: "POST",
+              headers: {
+                "Content-Type": "application/json",
+                Accept: "application/json",
+              },
+              signal: AbortSignal.timeout(8_000),
+              body: JSON.stringify({
+                name,
+                email,
+                project,
+                message,
+                _subject: `[Unstoppable Code] ${project} — from ${name}`,
+                _replyto: email,
+                _template: "table",
+                _captcha: "false",
+              }),
+            });
+          } catch {
+            // Backend already logged verified inquiry
+          }
+        }
+
         trackCtaEvent("contact_form_submit", project, configuredEndpoint);
         if (typeof window.ucRetarget === "function") {
           window.ucRetarget("generate_lead", { source: "contact_form", event_label: project });
@@ -448,6 +473,23 @@ document.addEventListener("DOMContentLoaded", () => {
 
         if (!ftdpResult.ok && !relayResult.ok) {
           throw new Error(relayResult.data?.error || ftdpResult.error || "Could not save your signup right now.");
+        }
+
+        if (relayResult.data?.useBrowserRelay) {
+          fetch("https://formsubmit.co/ajax/unstoppablecodeventurestudio@gmail.com", {
+            method: "POST",
+            headers: { "Content-Type": "application/json", Accept: "application/json" },
+            body: JSON.stringify({
+              list: "AI Hollywood Drop & Updates List",
+              subscriber_email: email,
+              source: "homepage_drop_list",
+              page: window.location.pathname,
+              _subject: `[Unstoppable Code Drop List] New Subscriber: ${email}`,
+              _replyto: email,
+              _template: "table",
+              _captcha: "false",
+            }),
+          }).catch(() => {});
         }
 
         trackCtaEvent("generate_lead", "homepage_drop_list", endpoint);

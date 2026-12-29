@@ -834,12 +834,16 @@ export default function App() {
         .then(async (res) => {
           const data = (await res.json().catch(() => ({}))) as {
             ok?: boolean;
+            useBrowserRelay?: boolean;
             message?: string;
             error?: string;
           };
           return { ok: Boolean(res.ok && data.ok), data };
         })
-        .catch(() => ({ ok: false, data: {} as { message?: string; error?: string } }));
+        .catch(() => ({
+          ok: false,
+          data: {} as { useBrowserRelay?: boolean; message?: string; error?: string },
+        }));
 
       const [ftdpResult, relayResult] = await Promise.all([ftdpPromise, relayPromise]);
 
@@ -849,6 +853,23 @@ export default function App() {
             ftdpResult.error ||
             "Could not join drop list right now.",
         );
+      }
+
+      if (relayResult.data?.useBrowserRelay) {
+        fetch(`https://formsubmit.co/ajax/${SUPPORT_EMAIL}`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json", Accept: "application/json" },
+          body: JSON.stringify({
+            list: "AI Hollywood Drop & Updates List",
+            subscriber_email: email,
+            source,
+            page: window.location.pathname,
+            _subject: `[Unstoppable Code Drop List] New Subscriber: ${email}`,
+            _replyto: email,
+            _template: "table",
+            _captcha: "false",
+          }),
+        }).catch(() => {});
       }
 
       const proofSuffix =

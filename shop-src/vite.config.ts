@@ -16,7 +16,7 @@ function emitEbooksEntryPlugin(): Plugin {
       const shopHtml = fs.readFileSync(shopHtmlPath, "utf8");
       const ebooksTitle = "E-Books — Unstoppable Code Books &amp; Direct PDFs";
       const ebooksDesc =
-        "Official Unstoppable Code E-Books — Crooked Boomers, Crooked Lawyers, and Infinite Greed (instant direct PDF download). Pay with Card or USDC.";
+        "Official Unstoppable Code E-Books — Crooked Boomers, Crooked Lawyers, and Infinite Greed (free instant PDF download — no card or email required).";
 
       const ebooksHtml = shopHtml
         .replace(/<title>[\s\S]*?<\/title>/, `<title>${ebooksTitle}</title>`)

@@ -179,7 +179,7 @@ function loadSavedCart(): CartItem[] {
     const hydrated: CartItem[] = [];
     for (const entry of parsed) {
       const product = getProductById(entry.productId);
-      if (!product || !entry.qty || entry.qty < 1) continue;
+      if (!product || product.isFreeDownload || !entry.qty || entry.qty < 1) continue;
       const option = product.options.includes(entry.option) ? entry.option : product.options[0];
       const maxForProduct = product.isDigital ? 1 : MAX_ITEM_QTY;
       hydrated.push({
@@ -679,7 +679,7 @@ export default function App() {
     const nextTitle = downloadQuery
       ? "Download Your PDF Ebook — Unstoppable Code E-Books"
       : activeProduct
-        ? `${activeProduct.name} ($${activeProduct.priceUsd}) — Unstoppable Code ${activeProduct.isBook ? "E-Books" : "Shop"}`
+        ? `${activeProduct.name} (${activeProduct.isFreeDownload || activeProduct.priceUsd === 0 ? "FREE" : `$${activeProduct.priceUsd}`}) — Unstoppable Code ${activeProduct.isBook ? "E-Books" : "Shop"}`
         : isEbooksView
           ? "E-Books — Unstoppable Code Books & Direct PDFs"
           : "Shop — Unstoppable Code Merch ($69)";
@@ -1742,6 +1742,12 @@ export default function App() {
                     <div className="trust-pill">🛒 Amazon Checkout</div>
                     <div className="trust-pill">✍️ Unstoppable Code</div>
                   </>
+                ) : activeProduct.isFreeDownload ? (
+                  <>
+                    <div className="trust-pill">📄 Instant PDF Download</div>
+                    <div className="trust-pill">🎁 100% Free</div>
+                    <div className="trust-pill">✨ No Email or Card</div>
+                  </>
                 ) : activeProduct.isDigital ? (
                   <>
                     <div className="trust-pill">📄 Instant PDF Download</div>
@@ -1763,9 +1769,11 @@ export default function App() {
                 <span className="pdp-category-tag">{activeProduct.category}</span>
                 <span className="pdp-stock-pill">
                   <span className="stock-dot" aria-hidden="true" />
-                  {activeProduct.externalUrl || activeProduct.isDigital
-                    ? "Instant Delivery"
-                    : "In Stock"}
+                  {activeProduct.isFreeDownload
+                    ? "Free Download"
+                    : activeProduct.externalUrl || activeProduct.isDigital
+                      ? "Instant Delivery"
+                      : "In Stock"}
                 </span>
               </div>
 
@@ -1773,14 +1781,20 @@ export default function App() {
               <p className="pdp-tagline">{activeProduct.tagline}</p>
 
               <div className="pdp-price-row">
-                <span className="pdp-price-badge">${activeProduct.priceUsd}</span>
+                <span className="pdp-price-badge">
+                  {activeProduct.isFreeDownload || activeProduct.priceUsd === 0
+                    ? "FREE"
+                    : `$${activeProduct.priceUsd}`}
+                </span>
                 <div className="pdp-price-notes">
                   <strong>
                     {activeProduct.externalUrl
                       ? "Sold & Delivered on Amazon"
-                      : activeProduct.isDigital
-                        ? "Instant PDF Download • $0 Shipping"
-                        : "Credit Card / Apple Pay or USDC"}
+                      : activeProduct.isFreeDownload
+                        ? "Free Direct PDF • No Email or Card Required"
+                        : activeProduct.isDigital
+                          ? "Instant PDF Download • $0 Shipping"
+                          : "Credit Card / Apple Pay or USDC"}
                   </strong>
                   <span>{activeProduct.edition} • SKU: {activeProduct.sku}</span>
                 </div>
@@ -1905,6 +1919,45 @@ export default function App() {
                     <span>{activeProduct.externalCtaLabel || `Buy on Amazon — $${activeProduct.priceUsd}`}</span>
                   </a>
                 </div>
+              ) : activeProduct.isFreeDownload && activeProduct.freeDownloadUrl ? (
+                <div className="pdp-cta-stack">
+                  <a
+                    href={activeProduct.freeDownloadUrl}
+                    download={activeProduct.freeDownloadFilename}
+                    className="cp-btn cp-btn-lg full-width"
+                    onClick={() =>
+                      trackShopEvent("ebook_free_download", {
+                        item_id: activeProduct.id,
+                        item_name: activeProduct.name,
+                        action: "download",
+                        source: "pdp",
+                      })
+                    }
+                  >
+                    <span className="cp-btn-badge" aria-hidden="true">↓</span>
+                    <span>Download Free PDF</span>
+                  </a>
+
+                  {activeProduct.freeViewUrl && (
+                    <a
+                      href={activeProduct.freeViewUrl}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="cp-btn cp-btn-lg cp-btn-purple full-width"
+                      onClick={() =>
+                        trackShopEvent("ebook_free_download", {
+                          item_id: activeProduct.id,
+                          item_name: activeProduct.name,
+                          action: "read_in_browser",
+                          source: "pdp",
+                        })
+                      }
+                    >
+                      <span className="cp-btn-badge" aria-hidden="true">📖</span>
+                      <span>Read PDF in Browser</span>
+                    </a>
+                  )}
+                </div>
               ) : (
                 <div className="pdp-cta-stack">
                   <button
@@ -1991,7 +2044,7 @@ export default function App() {
                   });
                 }}
               >
-                📦 Shipping &amp; Support
+                {activeProduct.isFreeDownload ? "📥 Download & Support" : "📦 Shipping & Support"}
               </button>
             </div>
 
@@ -2023,13 +2076,19 @@ export default function App() {
               {activeTab === "shipping" && (
                 <div className="pdp-shipping-panel">
                   <p>
-                    <strong>Fulfillment &amp; Delivery:</strong> {activeProduct.shippingNote}
+                    <strong>{activeProduct.isFreeDownload ? "Instant Delivery:" : "Fulfillment & Delivery:"}</strong> {activeProduct.shippingNote}
                   </p>
+                  {activeProduct.isFreeDownload ? (
+                    <p>
+                      <strong>100% Free Direct Download:</strong> Click <strong>Download Free PDF</strong> above to save the full e-book immediately — no credit card, email, or login required.
+                    </p>
+                  ) : (
+                    <p>
+                      <strong>No-Login Guest Checkout:</strong> Pay directly with Credit Card / Apple Pay or connect your Solana/Base wallet to pay in USDC — no account creation required.
+                    </p>
+                  )}
                   <p>
-                    <strong>No-Login Guest Checkout:</strong> Pay directly with Credit Card / Apple Pay or connect your Solana/Base wallet to pay in USDC — no account creation required.
-                  </p>
-                  <p>
-                    <strong>Questions or Exchanges?</strong> Email our studio fulfillment team anytime at{" "}
+                    <strong>{activeProduct.isFreeDownload ? "Questions?" : "Questions or Exchanges?"}</strong> Email our studio team anytime at{" "}
                     <a href={`mailto:${SUPPORT_EMAIL}`}>{SUPPORT_EMAIL}</a>.
                   </p>
                 </div>
@@ -2079,7 +2138,9 @@ export default function App() {
                     >
                       {rec.badge}
                     </span>
-                    <span className="product-price-tag">${rec.priceUsd}</span>
+                    <span className="product-price-tag">
+                      {rec.isFreeDownload || rec.priceUsd === 0 ? "FREE" : `$${rec.priceUsd}`}
+                    </span>
                   </a>
 
                   <div className="product-body">
@@ -2123,6 +2184,23 @@ export default function App() {
                           <span className="cp-btn-badge" aria-hidden="true">↗</span>
                           <span>Amazon</span>
                         </a>
+                      ) : rec.isFreeDownload && rec.freeDownloadUrl ? (
+                        <a
+                          href={rec.freeDownloadUrl}
+                          download={rec.freeDownloadFilename}
+                          className="cp-btn cp-btn-sm"
+                          onClick={() =>
+                            trackShopEvent("ebook_free_download", {
+                              item_id: rec.id,
+                              item_name: rec.name,
+                              action: "download",
+                              source: "recommended",
+                            })
+                          }
+                        >
+                          <span className="cp-btn-badge" aria-hidden="true">↓</span>
+                          <span>Free PDF</span>
+                        </a>
                       ) : (
                         <button
                           type="button"
@@ -2149,12 +2227,12 @@ export default function App() {
                 <>
                   <div className="shop-hero-badges">
                     <span className="order-badge badge-gold">📚 OFFICIAL E-BOOKS</span>
-                    <span className="order-badge badge-green">KINDLE &amp; INSTANT PDF</span>
-                    <span className="order-badge badge-purple">CARD OR CRYPTO WALLET</span>
+                    <span className="order-badge badge-green">KINDLE &amp; FREE PDF</span>
+                    <span className="order-badge badge-purple">INSTANT ACCESS</span>
                   </div>
                   <h1 className="shop-title">Unstoppable Code E-Books</h1>
                   <p className="shop-subtitle">
-                    Unfiltered books on crypto, finance &amp; decentralization by <strong>Unstoppable Code</strong> — available on <strong>Amazon Kindle</strong> and as an <strong>instant direct PDF download</strong>.
+                    Unfiltered books on crypto, finance &amp; decentralization by <strong>Unstoppable Code</strong> — available on <strong>Amazon Kindle</strong> plus <strong>Infinite Greed</strong> as a <strong>free direct PDF download</strong>.
                   </p>
                 </>
               ) : (
@@ -2199,7 +2277,9 @@ export default function App() {
                       >
                         {product.badge}
                       </span>
-                      <span className="product-price-tag">${product.priceUsd}</span>
+                      <span className="product-price-tag">
+                        {product.isFreeDownload || product.priceUsd === 0 ? "FREE" : `$${product.priceUsd}`}
+                      </span>
                     </a>
 
                     <div className="product-body">
@@ -2254,6 +2334,23 @@ export default function App() {
                           >
                             <span className="cp-btn-badge" aria-hidden="true">↗</span>
                             <span>{product.externalCtaLabel || `Buy on Amazon — $${product.priceUsd}`}</span>
+                          </a>
+                        ) : product.isFreeDownload && product.freeDownloadUrl ? (
+                          <a
+                            href={product.freeDownloadUrl}
+                            download={product.freeDownloadFilename}
+                            className="cp-btn product-add-btn"
+                            onClick={() =>
+                              trackShopEvent("ebook_free_download", {
+                                item_id: product.id,
+                                item_name: product.name,
+                                action: "download",
+                                source: "catalog",
+                              })
+                            }
+                          >
+                            <span className="cp-btn-badge" aria-hidden="true">↓</span>
+                            <span>Download Free PDF</span>
                           </a>
                         ) : (
                           <button
@@ -2454,7 +2551,8 @@ export default function App() {
             </button>
             <img src={zoomProduct.image} alt={zoomProduct.name} className="lightbox-img" />
             <div className="lightbox-caption">
-              <strong>{zoomProduct.name}</strong> — ${zoomProduct.priceUsd}
+              <strong>{zoomProduct.name}</strong> —{" "}
+              {zoomProduct.isFreeDownload || zoomProduct.priceUsd === 0 ? "FREE" : `$${zoomProduct.priceUsd}`}
             </div>
           </div>
         </div>
